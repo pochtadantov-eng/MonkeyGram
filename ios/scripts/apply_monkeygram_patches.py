@@ -1146,6 +1146,117 @@ func monkeyGramRecordOwnedGift(starGift: StarGift.Gift, price: Double) {
     # 13) GiftView marketplace: also drop plaque when gifting unique NFT to another peer
     # (commitBuy visual path already present; enrich success branch via secondary replace if needed)
 
+    # 13a) GiftStore top-right balance chip (BalanceComponent) — shows real Stars+TON
+    #      alongside the gift grid. Swap to visual store when enabled so «У Вас» chip
+    #      and the stars/TON summary match the MonkeyGram tab.
+    balance_component = (
+        tg
+        / "submodules"
+        / "TelegramUI"
+        / "Components"
+        / "Gifts"
+        / "GiftStoreScreen"
+        / "Sources"
+        / "BalanceComponent.swift"
+    )
+    if balance_component.exists():
+        ensure_dep(
+            tg / "submodules" / "TelegramUI" / "Components" / "Gifts" / "GiftStoreScreen" / "BUILD",
+            "//submodules/MonkeyGramVisual:MonkeyGramVisual",
+            "GiftStoreScreen -> MonkeyGramVisual",
+        )
+        insert_after(
+            balance_component,
+            "import TelegramCore\n",
+            "import MonkeyGramVisual\n",
+            "import MonkeyGramVisual in GiftStore BalanceComponent",
+        )
+        replace_once(
+            balance_component,
+            """                        self.starsBalance = starsState?.balance.value ?? 0
+                        self.tonBalance = gramsBalance
+""",
+            """                        let monkey = MonkeyGramVisualStore.shared
+                        if monkey.visualBalanceEnabled {
+                            self.starsBalance = Int64(monkey.starsBalance.rounded(.down))
+                            self.tonBalance = Int64((monkey.tonBalance * 1_000_000_000.0).rounded())
+                        } else {
+                            self.starsBalance = starsState?.balance.value ?? 0
+                            self.tonBalance = gramsBalance
+                        }
+""",
+            "GiftStore BalanceComponent visual balances",
+        )
+        # Re-trigger view update when MonkeyGram visual balance changes.
+        replace_once(
+            balance_component,
+            """            self.addTarget(self, action: #selector(self.pressed), for: .touchUpInside)
+        }""",
+            """            self.addTarget(self, action: #selector(self.pressed), for: .touchUpInside)
+
+            NotificationCenter.default.addObserver(forName: MonkeyGramVisualStore.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                let monkey = MonkeyGramVisualStore.shared
+                if monkey.visualBalanceEnabled {
+                    self.starsBalance = Int64(monkey.starsBalance.rounded(.down))
+                    self.tonBalance = Int64((monkey.tonBalance * 1_000_000_000.0).rounded())
+                }
+                if !self.isUpdating {
+                    self.componentState?.updated()
+                }
+            }
+        }""",
+            "GiftStore BalanceComponent observe MonkeyGram changes",
+        )
+
+    # 13b) Деньги / GRAM wallet card — WalletScreen.displayBalance is the single
+    #      source for the card balance, the remaining-after-staking calculation,
+    #      and the amount shown on the PeerWallet quick peek. Swap to visual TON.
+    wallet_screen = (
+        tg
+        / "submodules"
+        / "TelegramUI"
+        / "Components"
+        / "Wallet"
+        / "WalletScreen"
+        / "Sources"
+        / "WalletScreen.swift"
+    )
+    if wallet_screen.exists():
+        ensure_dep(
+            tg / "submodules" / "TelegramUI" / "Components" / "Wallet" / "WalletScreen" / "BUILD",
+            "//submodules/MonkeyGramVisual:MonkeyGramVisual",
+            "WalletScreen -> MonkeyGramVisual",
+        )
+        insert_after(
+            wallet_screen,
+            "import TelegramCore\n",
+            "import MonkeyGramVisual\n",
+            "import MonkeyGramVisual in WalletScreen",
+        )
+        replace_once(
+            wallet_screen,
+            """        private var displayBalance: Int64? {
+            guard let balance = self.walletState?.balance.currentValue else {
+                return nil
+            }
+            return balance.magnitude < 1_000_000 ? 0 : balance
+        }
+""",
+            """        private var displayBalance: Int64? {
+            let monkey = MonkeyGramVisualStore.shared
+            if monkey.visualBalanceEnabled {
+                return Int64((monkey.tonBalance * 1_000_000_000.0).rounded())
+            }
+            guard let balance = self.walletState?.balance.currentValue else {
+                return nil
+            }
+            return balance.magnitude < 1_000_000 ? 0 : balance
+        }
+""",
+            "WalletScreen displayBalance visual override",
+        )
+
     # 14) Rename app display name
     telegram_build = tg / "Telegram" / "BUILD"
     replace_once(
