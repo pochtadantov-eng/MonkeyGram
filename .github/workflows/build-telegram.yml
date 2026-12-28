@@ -15,7 +15,7 @@ env:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-13
     timeout-minutes: 350
     steps:
       - name: Resolve Telegram ref
@@ -33,7 +33,14 @@ jobs:
       - name: Select Xcode
         run: |
           ls /Applications | grep -i xcode || true
-          sudo xcode-select -s /Applications/Xcode_15.4.app || sudo xcode-select -s /Applications/Xcode_15.2.app || true
+          # macos-13 has Xcode 15.0.1 and 15.1 / 15.2; pick the newest available
+          for v in 15.2 15.1 15.0.1 14.3.1; do
+            if [ -d "/Applications/Xcode_${v}.app" ]; then
+              sudo xcode-select -s "/Applications/Xcode_${v}.app"
+              echo "Selected Xcode $v"
+              break
+            fi
+          done
           xcodebuild -version
 
       - name: Install Bazel (via bazelisk)
