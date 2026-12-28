@@ -1,9 +1,29 @@
 # MonkeyGram
 
-SwiftUI iOS-прототип MonkeyGram.
+Мод Telegram для iPhone с **визуальными** подарками, Stars и TON + веб-превью.
 
-## GitHub Actions
+## iOS IPA (основной путь)
 
-Workflow `Build MonkeyGram IPA` генерирует Xcode-проект через XcodeGen на macOS runner, собирает unsigned IPA и прикладывает ZIP в Artifacts.
+Сборка unsigned IPA из последнего Telegram-iOS через **GitHub Actions**:
 
-Для установки на физический iPhone потребуется Apple Developer certificate и provisioning profile. Текущая сборка предназначена для проверки результата и не подписана Apple.
+1. Actions → **Build MonkeyGram IPA** → Run workflow  
+2. Скачай артефакт `MonkeyGram.ipa`  
+3. Установи через AltStore / Sideloadly / TrollStore  
+
+В приложении: **Настройки → MonkeyGram**
+
+- включить визуалку (кнопка «Отправить подарок» в профиле)  
+- включить баланс Stars / TON, ввести и сохранить  
+- история пополнений и визуальных трат  
+
+Подробности: [`ios/README.md`](ios/README.md)
+
+## Веб-превью (демо UI)
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Локальный Telegram-подобный клиент с теми же визуальными функциями (для быстрой проверки UX).
