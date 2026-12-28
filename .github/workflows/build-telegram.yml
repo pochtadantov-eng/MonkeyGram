@@ -1,0 +1,126 @@
+name: Build MonkeyGram (Telegram-iOS fork)
+
+on:
+  workflow_dispatch:
+    inputs:
+      telegram_ref:
+        description: "Telegram-iOS git ref (branch, tag or SHA)"
+        required: true
+        default: "release-11.5.2"
+  push:
+    branches: [main]
+
+env:
+  TG_REF: release-11.5.2
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 350
+    steps:
+      - name: Resolve Telegram ref
+        id: ref
+        run: |
+          REF="${{ github.event.inputs.telegram_ref || env.TG_REF }}"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "Using Telegram-iOS ref: $REF"
+
+      - name: Checkout mod repo
+        uses: actions/checkout@v4
+        with:
+          path: mod-repo
+
+      - name: Select Xcode
+        run: |
+          ls /Applications | grep -i xcode || true
+          sudo xcode-select -s /Applications/Xcode_15.4.app || sudo xcode-select -s /Applications/Xcode_15.2.app || true
+          xcodebuild -version
+
+      - name: Install Bazel (via bazelisk)
+        run: |
+          brew install bazelisk
+          which bazel
+          bazel --version || true
+
+      - name: Clone Telegram-iOS
+        uses: actions/checkout@v4
+        with:
+          repository: TelegramMessenger/Telegram-iOS
+          ref: ${{ steps.ref.outputs.ref }}
+          path: telegram-ios
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Show Telegram-iOS tree
+        run: |
+          echo "--- top ---"
+          ls telegram-ios
+          echo "--- build-system ---"
+          ls telegram-ios/build-system || true
+          echo "--- submodules (first 40) ---"
+          ls telegram-ios/submodules | head -40
+
+      - name: Inject MonkeyGram
+        run: |
+          python3 mod-repo/mod/scripts/inject.py telegram-ios mod-repo/mod
+
+      - name: Prepare build configuration
+        run: |
+          mkdir -p telegram-ios/build-input
+          cp mod-repo/mod/configuration/monkeygram.json telegram-ios/build-input/configuration.json
+          cat telegram-ios/build-input/configuration.json
+
+      - name: Build Telegram-iOS (unsigned)
+        working-directory: telegram-ios
+        run: |
+          set -o pipefail
+          python3 build-system/Make/Make.py \
+            --cacheDir=/tmp/bazel-cache \
+            build \
+            --configurationPath=build-input/configuration.json \
+            --buildNumber=1000 \
+            --configuration=release_arm64 \
+            2>&1 | tee build.log
+
+      - name: Find built app
+        if: success()
+        working-directory: telegram-ios
+        run: |
+          APP=$(find bazel-bin -maxdepth 6 -name "*.app" -type d | head -1)
+          echo "App path: $APP"
+          echo "APP_PATH=$APP" >> "$GITHUB_ENV"
+          if [ -z "$APP" ]; then
+            echo "No .app found under bazel-bin"
+            find bazel-bin -maxdepth 6 -type d | head -40
+            exit 1
+          fi
+
+      - name: Package unsigned IPA
+        if: success()
+        working-directory: telegram-ios
+        run: |
+          rm -rf Payload MonkeyGram-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          APP_NAME=$(basename "$APP_PATH")
+          find Payload -name "_CodeSignature" -type d -exec rm -rf {} + 2>/dev/null || true
+          find Payload -name "embedded.mobileprovision" -exec rm {} + 2>/dev/null || true
+          zip -qr MonkeyGram-unsigned.ipa Payload
+          ls -lh MonkeyGram-unsigned.ipa
+
+      - name: Upload build log (always)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: |
+            telegram-ios/build.log
+          if-no-files-found: ignore
+
+      - name: Upload IPA
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MonkeyGram-IPA
+          path: telegram-ios/MonkeyGram-unsigned.ipa
+          if-no-files-found: error
