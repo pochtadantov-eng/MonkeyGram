@@ -424,9 +424,10 @@ private enum HistoryListEntry: ItemListNodeEntry {
         case let .row(entry):
             let sign = entry.direction == "in" ? "+" : "−"
             let amount = String(format: "%@%g", sign, entry.amount)
+            let shortId = String(entry.id.suffix(10))
             return ItemListDisclosureItem(
                 presentationData: presentationData,
-                title: entry.title,
+                title: "\(entry.title) · ID \(shortId)",
                 label: amount,
                 sectionId: self.section,
                 style: .blocks,

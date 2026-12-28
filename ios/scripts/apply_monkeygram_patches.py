@@ -1018,31 +1018,84 @@ func monkeyGramRecordOwnedGift(starGift: StarGift.Gift, price: Double) {
             "import MonkeyGramVisual\n",
             "import MonkeyGramVisual in GiftOptionsScreen",
         )
+        # Re-show the top-right balance chip on the gift picker (GHOSTGRAM-style
+        # «Баланс ⭐ N»); its value is sourced from the visual store further down.
+        # (Previous patch hid the chip entirely; we now keep it visible.)
         replace_once(
             gift_options,
-            """            if let balanceTitleView = self.balanceTitle.view, let balanceValueView = self.balanceValue.view, let balanceIconView = self.balanceIcon.view {
-                if balanceTitleView.superview == nil {
-                    self.addSubview(balanceTitleView)
-                    self.addSubview(balanceValueView)
-                    // The Stars glyph beside the amount; "Balance" and the number are read.
-                    balanceIconView.accessibilityElementsHidden = true
-                    self.addSubview(balanceIconView)
-                }
+            """            let formattedBalance = formatStarsAmountText(self.starsState?.balance ?? StarsAmount.zero, dateTimeFormat: environment.dateTimeFormat)""",
+            """            let monkeyForChip = MonkeyGramVisualStore.shared
+            let effectiveStarsForChip: StarsAmount
+            if monkeyForChip.visualBalanceEnabled {
+                effectiveStarsForChip = StarsAmount(value: Int64(monkeyForChip.starsBalance.rounded(.down)), nanos: 0)
+            } else {
+                effectiveStarsForChip = self.starsState?.balance ?? StarsAmount.zero
+            }
+            let formattedBalance = formatStarsAmountText(effectiveStarsForChip, dateTimeFormat: environment.dateTimeFormat)""",
+            "GiftOptionsScreen balance chip uses visual Stars",
+        )
+        # Repaint chip whenever MonkeyGram visual balance changes.
+        replace_once(
+            gift_options,
+            """        private var starsStateDisposable: Disposable?
+        private var starsState: StarsContext.State?
 """,
-            """            if let balanceTitleView = self.balanceTitle.view, let balanceValueView = self.balanceValue.view, let balanceIconView = self.balanceIcon.view {
-                // MonkeyGram: hide top-right balance chip on gift picker (stock «ещё → Отправить подарок» flow).
-                balanceTitleView.isHidden = true
-                balanceValueView.isHidden = true
-                balanceIconView.isHidden = true
-                if false, balanceTitleView.superview == nil {
-                    self.addSubview(balanceTitleView)
-                    self.addSubview(balanceValueView)
-                    // The Stars glyph beside the amount; "Balance" and the number are read.
-                    balanceIconView.accessibilityElementsHidden = true
-                    self.addSubview(balanceIconView)
-                }
+            """        private var starsStateDisposable: Disposable?
+        private var starsState: StarsContext.State?
+        private var monkeyGramObserver: NSObjectProtocol?
 """,
-            "GiftOptionsScreen hide top-right balance",
+            "GiftOptionsScreen MonkeyGram observer slot",
+        )
+        replace_once(
+            gift_options,
+            """        deinit {
+            self.starsStateDisposable?.dispose()
+            self.auctionDisposable.dispose()
+        }""",
+            """        deinit {
+            self.starsStateDisposable?.dispose()
+            self.auctionDisposable.dispose()
+            if let observer = self.monkeyGramObserver {
+                NotificationCenter.default.removeObserver(observer)
+            }
+        }""",
+            "GiftOptionsScreen MonkeyGram observer cleanup",
+        )
+        replace_once(
+            gift_options,
+            """                self.starsStateDisposable = (component.starsContext.state
+                |> deliverOnMainQueue).start(next: { [weak self] state in
+                    guard let self else {
+                        return
+                    }
+                    self.starsState = state
+                    if !self.isUpdating {
+                        self.state?.updated()
+                    }
+                })""",
+            """                self.starsStateDisposable = (component.starsContext.state
+                |> deliverOnMainQueue).start(next: { [weak self] state in
+                    guard let self else {
+                        return
+                    }
+                    self.starsState = state
+                    if !self.isUpdating {
+                        self.state?.updated()
+                    }
+                })
+                if self.monkeyGramObserver == nil {
+                    self.monkeyGramObserver = NotificationCenter.default.addObserver(
+                        forName: MonkeyGramVisualStore.didChangeNotification,
+                        object: nil,
+                        queue: .main
+                    ) { [weak self] _ in
+                        guard let self else { return }
+                        if !self.isUpdating {
+                            self.state?.updated()
+                        }
+                    }
+                }""",
+            "GiftOptionsScreen observe MonkeyGram changes",
         )
 
     overlay_balance = (
@@ -1255,6 +1308,72 @@ func monkeyGramRecordOwnedGift(starGift: StarGift.Gift, price: Double) {
         }
 """,
             "WalletScreen displayBalance visual override",
+        )
+
+    # 13c) WalletSendScreen — turn on the stock fake-transfer flow (which dev
+    #      Telegram keeps behind a debug toggle) when visualBalanceEnabled, and
+    #      source the displayed balance from MonkeyGram. This fixes «Отправить
+    #      деньги» in the profile: the sheet shows the visual balance, the send
+    #      completes locally as a stock transfer would, no network request fires.
+    send_screen = (
+        tg
+        / "submodules"
+        / "TelegramUI"
+        / "Components"
+        / "Wallet"
+        / "WalletSendScreen"
+        / "Sources"
+        / "WalletSendScreen.swift"
+    )
+    if send_screen.exists():
+        ensure_dep(
+            tg / "submodules" / "TelegramUI" / "Components" / "Wallet" / "WalletSendScreen" / "BUILD",
+            "//submodules/MonkeyGramVisual:MonkeyGramVisual",
+            "WalletSendScreen -> MonkeyGramVisual",
+        )
+        insert_after(
+            send_screen,
+            "import TelegramCore\n",
+            "import MonkeyGramVisual\n",
+            "import MonkeyGramVisual in WalletSendScreen",
+        )
+        replace_once(
+            send_screen,
+            """private func walletFakesTransfers(context: AccountContext) -> Bool {
+    guard context.sharedContext.immediateExperimentalUISettings.fakeWalletTransfers, let data = context.currentAppConfiguration.with({ $0 }).data, let isDev = data["dev"] as? Double, isDev == 1.0 else {
+        return false
+    }
+    return true
+}""",
+            """private func walletFakesTransfers(context: AccountContext) -> Bool {
+    if MonkeyGramVisualStore.shared.visualBalanceEnabled {
+        return true
+    }
+    guard context.sharedContext.immediateExperimentalUISettings.fakeWalletTransfers, let data = context.currentAppConfiguration.with({ $0 }).data, let isDev = data["dev"] as? Double, isDev == 1.0 else {
+        return false
+    }
+    return true
+}""",
+            "WalletSendScreen fake transfers include MonkeyGram",
+        )
+        replace_once(
+            send_screen,
+            """                    if let component = self.component, walletFakesTransfers(context: component.context) {
+                        self.walletBalance = walletFakeTransferBalance
+                    } else {
+                        self.walletBalance = walletState.balance.currentValue
+                    }""",
+            """                    if let component = self.component, walletFakesTransfers(context: component.context) {
+                        let monkey = MonkeyGramVisualStore.shared
+                        if monkey.visualBalanceEnabled {
+                            self.walletBalance = Int64((monkey.tonBalance * 1_000_000_000.0).rounded())
+                        } else {
+                            self.walletBalance = walletFakeTransferBalance
+                        }
+                    } else {
+                        self.walletBalance = walletState.balance.currentValue
+                    }""",
+            "WalletSendScreen visual balance source",
         )
 
     # 14) Rename app display name
