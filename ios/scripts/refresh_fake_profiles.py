@@ -33,10 +33,24 @@ def extract_plist(profile: Path) -> bytes:
         return data[start : end + 8]
 
 
+def _pkcs12_pem(p12: Path) -> bytes:
+    """Dump the certificate PEM from a p12. OpenSSL 3 wants -legacy for the
+    old RC2/PBE encodings these fake certs use; LibreSSL (default on macOS)
+    doesn't know -legacy and errors out. Try with it first, then without."""
+    cmd = ["openssl", "pkcs12", "-in", str(p12), "-passin", "pass:", "-nokeys"]
+    try:
+        return run(cmd + ["-legacy"]).stdout
+    except subprocess.CalledProcessError:
+        pass
+    try:
+        return run(cmd).stdout
+    except subprocess.CalledProcessError as exc:
+        err = exc.stderr.decode(errors="replace") if exc.stderr else ""
+        raise RuntimeError(f"openssl pkcs12 failed for {p12}: {err}") from exc
+
+
 def get_cn_from_p12(p12: Path) -> str:
-    pem = run(
-        ["openssl", "pkcs12", "-in", str(p12), "-passin", "pass:", "-nokeys", "-legacy"],
-    ).stdout
+    pem = _pkcs12_pem(p12)
     subject = run(
         ["openssl", "x509", "-noout", "-subject", "-nameopt", "oneline,-esc_msb"],
         input_bytes=pem,
@@ -47,9 +61,7 @@ def get_cn_from_p12(p12: Path) -> str:
 
 
 def get_cert_b64(p12: Path) -> str:
-    pem = run(
-        ["openssl", "pkcs12", "-in", str(p12), "-passin", "pass:", "-nokeys", "-legacy"],
-    ).stdout
+    pem = _pkcs12_pem(p12)
     der = run(["openssl", "x509", "-outform", "DER"], input_bytes=pem).stdout
     return base64.b64encode(der).decode()
 
