@@ -1076,15 +1076,19 @@ func monkeyGramRecordOwnedGift(starGift: StarGift.Gift, price: Double) {
         replace_once(
             overlay_balance,
             """                            self.starsBalance = starsState?.balance.value ?? 0
-                            self.tonBalance = tonState?.balance.value ?? 0
+                            self.tonBalance = tonBalance
 """,
             """                            let monkey = MonkeyGramVisualStore.shared
                             if monkey.visualBalanceEnabled {
                                 self.starsBalance = Int64(monkey.starsBalance.rounded(.down))
-                                self.tonBalance = Int64((monkey.tonBalance * 1_000_000_000.0).rounded())
                             } else {
                                 self.starsBalance = starsState?.balance.value ?? 0
-                                self.tonBalance = tonState?.balance.value ?? 0
+                            }
+                            // A custom TON source (the built-in wallet) keeps its real balance.
+                            if monkey.visualBalanceEnabled && self.component?.tonBalance == nil {
+                                self.tonBalance = Int64((monkey.tonBalance * 1_000_000_000.0).rounded())
+                            } else {
+                                self.tonBalance = tonBalance
                             }
 """,
             "StarsBalanceOverlay visual balances",
