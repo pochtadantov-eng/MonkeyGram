@@ -85,6 +85,9 @@ public final class MonkeyGramVisualStore {
         static let history = "history"
         static let inventory = "ownedGifts"
         static let bootstrapped = "bootstrapped.v2"
+        static let selfGiftMin = "selfGift.minStars"
+        static let selfGiftMax = "selfGift.maxStars"
+        static let selfGiftDelay = "selfGift.delaySeconds"
     }
 
     private init() {
@@ -334,5 +337,73 @@ public final class MonkeyGramVisualStore {
     /// Convert Telegram nanotons → whole TON for visual spend.
     public static func tonFromNanotons(_ nanotons: Int64) -> Double {
         Double(nanotons) / 1_000_000_000.0
+    }
+
+    // MARK: - Self-gift (визуальная отправка подарка «мне» по диапазону цены и задержке)
+
+    /// Minimum Stars amount for a scheduled self-gift. 0 ⇒ use 100 default.
+    public var selfGiftMinStars: Double {
+        get {
+            let v = defaults.double(forKey: prefix + Key.selfGiftMin)
+            return v > 0 ? v : 100
+        }
+        set {
+            defaults.set(max(0, newValue), forKey: prefix + Key.selfGiftMin)
+            notify()
+        }
+    }
+
+    /// Maximum Stars amount for a scheduled self-gift.
+    public var selfGiftMaxStars: Double {
+        get {
+            let v = defaults.double(forKey: prefix + Key.selfGiftMax)
+            return v > 0 ? v : 1000
+        }
+        set {
+            defaults.set(max(0, newValue), forKey: prefix + Key.selfGiftMax)
+            notify()
+        }
+    }
+
+    /// Delay in seconds before the scheduled self-gift lands. Defaults to 5.
+    public var selfGiftDelaySeconds: Int {
+        get {
+            let v = defaults.integer(forKey: prefix + Key.selfGiftDelay)
+            return v > 0 ? v : 5
+        }
+        set {
+            defaults.set(max(0, newValue), forKey: prefix + Key.selfGiftDelay)
+            notify()
+        }
+    }
+
+    /// Fire the self-gift immediately: pick a random Stars amount inside the
+    /// saved range and add it to the visual balance after `selfGiftDelaySeconds`.
+    /// Called from the MonkeyGram settings screen and from the per-chat
+    /// long-press entry (once that patch lands).
+    public func scheduleSelfGift(completion: ((Int64) -> Void)? = nil) {
+        let lo = min(selfGiftMinStars, selfGiftMaxStars)
+        let hi = max(selfGiftMinStars, selfGiftMaxStars)
+        let amount: Int64
+        if hi <= lo {
+            amount = Int64(lo.rounded(.down))
+        } else {
+            amount = Int64(Double.random(in: lo...hi).rounded(.down))
+        }
+        let delay = max(0, selfGiftDelaySeconds)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Double(delay)) { [weak self] in
+            guard let self else { return }
+            self.starsBalance = (self.starsBalance + Double(amount))
+            let entry = MonkeyGramHistoryEntry(
+                id: "self-gift-\(Date().timeIntervalSince1970)",
+                currency: .stars,
+                direction: "in",
+                amount: Double(amount),
+                title: "Подарок (визуально)",
+                subtitle: "Авто-самоподарок MonkeyGram"
+            )
+            self.history = [entry] + self.history
+            completion?(amount)
+        }
     }
 }

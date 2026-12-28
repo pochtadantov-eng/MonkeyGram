@@ -18,6 +18,10 @@ private final class MonkeyGramArguments {
     let openHistory: (MonkeyGramCurrency) -> Void
     let openInventory: () -> Void
     let clearInventory: () -> Void
+    let updateSelfGiftMin: (String) -> Void
+    let updateSelfGiftMax: (String) -> Void
+    let updateSelfGiftDelay: (Int) -> Void
+    let fireSelfGift: () -> Void
 
     init(
         toggleGifts: @escaping (Bool) -> Void,
@@ -27,7 +31,11 @@ private final class MonkeyGramArguments {
         save: @escaping () -> Void,
         openHistory: @escaping (MonkeyGramCurrency) -> Void,
         openInventory: @escaping () -> Void,
-        clearInventory: @escaping () -> Void
+        clearInventory: @escaping () -> Void,
+        updateSelfGiftMin: @escaping (String) -> Void,
+        updateSelfGiftMax: @escaping (String) -> Void,
+        updateSelfGiftDelay: @escaping (Int) -> Void,
+        fireSelfGift: @escaping () -> Void
     ) {
         self.toggleGifts = toggleGifts
         self.toggleBalance = toggleBalance
@@ -37,6 +45,10 @@ private final class MonkeyGramArguments {
         self.openHistory = openHistory
         self.openInventory = openInventory
         self.clearInventory = clearInventory
+        self.updateSelfGiftMin = updateSelfGiftMin
+        self.updateSelfGiftMax = updateSelfGiftMax
+        self.updateSelfGiftDelay = updateSelfGiftDelay
+        self.fireSelfGift = fireSelfGift
     }
 }
 
@@ -46,6 +58,7 @@ private enum MonkeyGramSection: Int32 {
     case balance
     case inventory
     case actions
+    case selfGift
     case info
 }
 
@@ -61,6 +74,12 @@ private enum MonkeyGramEntry: ItemListNodeEntry {
     case clearInventory
     case historyStars
     case historyTon
+    case selfGiftHeader
+    case selfGiftMinInput(String)
+    case selfGiftMaxInput(String)
+    case selfGiftDelay(Int)
+    case selfGiftFire
+    case selfGiftFooter
     case info
 
     var section: ItemListSectionId {
@@ -75,6 +94,8 @@ private enum MonkeyGramEntry: ItemListNodeEntry {
             return MonkeyGramSection.inventory.rawValue
         case .historyStars, .historyTon:
             return MonkeyGramSection.actions.rawValue
+        case .selfGiftHeader, .selfGiftMinInput, .selfGiftMaxInput, .selfGiftDelay, .selfGiftFire, .selfGiftFooter:
+            return MonkeyGramSection.selfGift.rawValue
         case .info:
             return MonkeyGramSection.info.rawValue
         }
@@ -93,7 +114,13 @@ private enum MonkeyGramEntry: ItemListNodeEntry {
         case .clearInventory: return 8
         case .historyStars: return 9
         case .historyTon: return 10
-        case .info: return 11
+        case .selfGiftHeader: return 11
+        case .selfGiftMinInput: return 12
+        case .selfGiftMaxInput: return 13
+        case .selfGiftDelay: return 14
+        case .selfGiftFire: return 15
+        case .selfGiftFooter: return 16
+        case .info: return 17
         }
     }
 
@@ -105,8 +132,13 @@ private enum MonkeyGramEntry: ItemListNodeEntry {
         case let (.balanceToggle(a), .balanceToggle(b)): return a == b
         case let (.starsInput(a), .starsInput(b)): return a == b
         case let (.tonInput(a), .tonInput(b)): return a == b
+        case let (.selfGiftMinInput(a), .selfGiftMinInput(b)): return a == b
+        case let (.selfGiftMaxInput(a), .selfGiftMaxInput(b)): return a == b
+        case let (.selfGiftDelay(a), .selfGiftDelay(b)): return a == b
         case (.save, .save), (.inventory, .inventory), (.clearInventory, .clearInventory),
-             (.historyStars, .historyStars), (.historyTon, .historyTon), (.info, .info):
+             (.historyStars, .historyStars), (.historyTon, .historyTon),
+             (.selfGiftHeader, .selfGiftHeader), (.selfGiftFire, .selfGiftFire),
+             (.selfGiftFooter, .selfGiftFooter), (.info, .info):
             return true
         default:
             return false
@@ -225,6 +257,71 @@ private enum MonkeyGramEntry: ItemListNodeEntry {
                 style: .blocks,
                 action: { arguments.openHistory(.ton) }
             )
+        case .selfGiftHeader:
+            return ItemListSectionHeaderItem(
+                presentationData: presentationData,
+                text: "ВИЗУАЛЬНЫЙ ПОДАРОК МНЕ",
+                sectionId: self.section
+            )
+        case let .selfGiftMinInput(value):
+            return ItemListSingleLineInputItem(
+                presentationData: presentationData,
+                systemStyle: .glass,
+                title: NSAttributedString(string: "От (⭐)", font: Font.regular(17.0), textColor: presentationData.theme.list.itemPrimaryTextColor),
+                text: value,
+                placeholder: "100",
+                type: .number,
+                sectionId: self.section,
+                textUpdated: { arguments.updateSelfGiftMin($0) },
+                action: {}
+            )
+        case let .selfGiftMaxInput(value):
+            return ItemListSingleLineInputItem(
+                presentationData: presentationData,
+                systemStyle: .glass,
+                title: NSAttributedString(string: "До (⭐)", font: Font.regular(17.0), textColor: presentationData.theme.list.itemPrimaryTextColor),
+                text: value,
+                placeholder: "1000",
+                type: .number,
+                sectionId: self.section,
+                textUpdated: { arguments.updateSelfGiftMax($0) },
+                action: {}
+            )
+        case let .selfGiftDelay(value):
+            return ItemListDisclosureItem(
+                presentationData: presentationData,
+                title: "Задержка",
+                label: "\(value) сек",
+                sectionId: self.section,
+                style: .blocks,
+                action: {
+                    let next: Int
+                    switch value {
+                    case ..<3: next = 3
+                    case 3: next = 5
+                    case 5: next = 10
+                    case 10: next = 30
+                    default: next = 3
+                    }
+                    arguments.updateSelfGiftDelay(next)
+                }
+            )
+        case .selfGiftFire:
+            return ItemListActionItem(
+                presentationData: presentationData,
+                title: "Получить подарок (запустить)",
+                kind: .generic,
+                alignment: .natural,
+                sectionId: self.section,
+                style: .blocks,
+                action: { arguments.fireSelfGift() }
+            )
+        case .selfGiftFooter:
+            return ItemListTextItem(
+                presentationData: presentationData,
+                text: .plain("Через указанное время на баланс Stars прилетит случайная сумма в этом диапазоне, появится запись в истории. Доступно также долгим тапом по аватарке собеседника в чате (патч следующей сборки)."),
+                sectionId: self.section
+            )
         case .info:
             return ItemListTextItem(
                 presentationData: presentationData,
@@ -241,6 +338,9 @@ private struct MonkeyGramState: Equatable {
     var starsText: String
     var tonText: String
     var inventoryCount: Int
+    var selfGiftMinText: String
+    var selfGiftMaxText: String
+    var selfGiftDelay: Int
 }
 
 public func monkeyGramVisualSettingsController(context: AccountContext) -> ViewController {
@@ -250,7 +350,10 @@ public func monkeyGramVisualSettingsController(context: AccountContext) -> ViewC
         balanceEnabled: store.visualBalanceEnabled,
         starsText: store.starsBalance == 0 ? "" : String(format: "%g", store.starsBalance),
         tonText: store.tonBalance == 0 ? "" : String(format: "%g", store.tonBalance),
-        inventoryCount: store.ownedGifts.count
+        inventoryCount: store.ownedGifts.count,
+        selfGiftMinText: String(format: "%g", store.selfGiftMinStars),
+        selfGiftMaxText: String(format: "%g", store.selfGiftMaxStars),
+        selfGiftDelay: store.selfGiftDelaySeconds
     )
 
     let statePromise = ValuePromise(initial, ignoreRepeated: true)
@@ -326,6 +429,52 @@ public func monkeyGramVisualSettingsController(context: AccountContext) -> ViewC
                 elevatedLayout: false,
                 action: { _ in false }
             ), nil)
+        },
+        updateSelfGiftMin: { text in
+            updateState { current in
+                var current = current
+                current.selfGiftMinText = text
+                return current
+            }
+            if let v = Double(text.replacingOccurrences(of: ",", with: ".")), v > 0 {
+                store.selfGiftMinStars = v
+            }
+        },
+        updateSelfGiftMax: { text in
+            updateState { current in
+                var current = current
+                current.selfGiftMaxText = text
+                return current
+            }
+            if let v = Double(text.replacingOccurrences(of: ",", with: ".")), v > 0 {
+                store.selfGiftMaxStars = v
+            }
+        },
+        updateSelfGiftDelay: { value in
+            store.selfGiftDelaySeconds = value
+            updateState { current in
+                var current = current
+                current.selfGiftDelay = value
+                return current
+            }
+        },
+        fireSelfGift: {
+            let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+            let delay = store.selfGiftDelaySeconds
+            presentControllerImpl?(UndoOverlayController(
+                presentationData: presentationData,
+                content: .info(title: nil, text: "Подарок прилетит через \(delay) сек", timeout: Double(delay), customUndoText: nil),
+                elevatedLayout: false,
+                action: { _ in false }
+            ), nil)
+            store.scheduleSelfGift { amount in
+                presentControllerImpl?(UndoOverlayController(
+                    presentationData: presentationData,
+                    content: .succeed(text: "Пришёл подарок: +\(amount) ⭐", timeout: 2.5, customUndoText: nil),
+                    elevatedLayout: false,
+                    action: { _ in false }
+                ), nil)
+            }
         }
     )
 
@@ -353,6 +502,12 @@ public func monkeyGramVisualSettingsController(context: AccountContext) -> ViewC
             .clearInventory,
             .historyStars,
             .historyTon,
+            .selfGiftHeader,
+            .selfGiftMinInput(state.selfGiftMinText),
+            .selfGiftMaxInput(state.selfGiftMaxText),
+            .selfGiftDelay(state.selfGiftDelay),
+            .selfGiftFire,
+            .selfGiftFooter,
             .info
         ])
 
