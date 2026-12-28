@@ -65,7 +65,8 @@ jobs:
   build-ipa:
     needs: validate-patches
     # Latest Telegram-iOS needs Xcode 27.1 (Icon Composer .icon bundles).
-    runs-on: xcode-27
+    # GitHub-hosted macos-15; falls back to --overrideXcodeVersion if 27.1 missing.
+    runs-on: macos-15
     timeout-minutes: 360
 
     steps:
