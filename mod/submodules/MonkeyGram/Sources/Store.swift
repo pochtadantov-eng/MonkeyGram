@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 
+@available(iOS 13.0, *)
 @MainActor
 final class Store: ObservableObject {
     static let shared = Store()

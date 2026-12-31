@@ -73,7 +73,9 @@ struct PeerProfileView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
-                    Button(action: onSendGift) label: { Label("Отправить подарок", systemImage: "gift") }
+                    Button(action: onSendGift) {
+                        Label("Отправить подарок", systemImage: "gift")
+                    }
                     Button { } label: { Label("Отправить деньги", systemImage: "banknote") }
                     Button { } label: { Label("Поделиться контактом", systemImage: "square.and.arrow.up") }
                     Button(role: .destructive) { } label: { Label("Заблокировать", systemImage: "nosign") }
@@ -147,6 +149,7 @@ struct GiftTileView: View {
     }
 }
 
+@available(iOS 13.0, *)
 extension Color {
     init(hex: String) {
         var int: UInt64 = 0
