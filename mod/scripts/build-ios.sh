@@ -12,7 +12,19 @@ if [[ "$(uname -s)" != Darwin ]] || ! command -v xcodebuild >/dev/null; then
     exit 1
 fi
 
-mkdir -p "$(dirname "$checkout")" "$output"
+mkdir -p "$output"
+if ! security find-identity -v -p codesigning | awk '/^[[:space:]]*[1-9][0-9]*\)/ { found = 1 } END { exit !found }'; then
+    echo "Install the Apple signing certificate and its private key in the build keychain." >&2
+    exit 1
+fi
+
+signing_dir="$(mktemp -d)"
+trap 'rm -rf "$signing_dir"' EXIT
+profiles="${MONKEYGRAM_PROFILES_DIR:-$HOME/Library/MobileDevice/Provisioning Profiles}"
+python3 "$root/mod/scripts/prepare-ios-signing.py" "$config" "$profiles" \
+    "$signing_dir" "$signing_dir/monkeygram.json"
+
+mkdir -p "$(dirname "$checkout")"
 if [[ ! -d "$checkout/.git" ]]; then
     git clone --depth 1 --branch "$telegram_ref" --recurse-submodules \
         --shallow-submodules https://github.com/TelegramMessenger/Telegram-iOS.git "$checkout"
@@ -20,40 +32,11 @@ fi
 
 python3 -B "$root/mod/scripts/inject.py" "$checkout" "$root/mod"
 cd "$checkout"
-mkdir -p build-input
-
-python3 - "$config" <<'PY'
-import json
-import os
-from pathlib import Path
-import sys
-
-configuration = json.loads(Path(sys.argv[1]).read_text())
-for config_key, env_key in [
-    ("api_id", "TELEGRAM_API_ID"),
-    ("api_hash", "TELEGRAM_API_HASH"),
-    ("bundle_id", "MONKEYGRAM_BUNDLE_ID"),
-]:
-    if os.environ.get(env_key):
-        configuration[config_key] = os.environ[env_key]
-Path("build-input/monkeygram.json").write_text(json.dumps(configuration))
-# This Telegram release supports the Bazel flag, but Make.py only wires it
-# into project generation. Enable the flag in the CLI build entry point.
-make = Path("build-system/Make/Make.py")
-original = make.read_text()
-anchor = "    bazel_command_line.invoke_build()"
-patched = "    bazel_command_line.set_disable_provisioning_profiles()\n" + anchor
-if patched not in original:
-    if original.count(anchor) != 1:
-        sys.exit("This Telegram ref needs an updated Make.py build hook.")
-    make.write_text(original.replace(anchor, patched))
-PY
-
 python3 build-system/Make/Make.py \
     --cacheDir="${MONKEYGRAM_BAZEL_CACHE:-$root/.build/bazel-cache}" \
     build \
-    --configurationPath=build-input/monkeygram.json \
-    --xcodeManagedCodesigning \
+    --configurationPath="$signing_dir/monkeygram.json" \
+    --codesigningInformationPath="$signing_dir" \
     --buildNumber="${BUILD_NUMBER:-1000}" \
     --configuration=release_arm64 \
     --outputBuildArtifactsPath="$output/upstream" \
