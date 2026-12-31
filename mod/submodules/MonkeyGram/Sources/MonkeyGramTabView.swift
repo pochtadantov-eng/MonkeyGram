@@ -75,6 +75,11 @@ private struct MonkeyGramOptionsView: View {
                 Toggle("Подарки себе от собеседника", isOn: $store.canReceiveVisually)
             }
 
+            Section {
+                NavigationLink("Локальные чаты") { ChatsListView() }
+                NavigationLink("Локальный кошелёк") { WalletView() }
+            }
+
             Section("Мои визуальные подарки") {
                 Button("Продать все подарки за 15–100 ⭐") {
                     sold = store.sellProfileGifts()

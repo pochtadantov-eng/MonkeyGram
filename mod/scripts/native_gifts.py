@@ -159,7 +159,7 @@ def gift_setup(source: str) -> str:
 
 
 def profile(source: str) -> str:
-    source = "import GiftOptionsScreen\n" + source
+    source = "import GiftOptionsScreen\nimport MonkeyGram\n" + source
     hook = "        let premiumGiftOptions = self.data?.premiumGiftOptions ?? []\n"
     return replace(source, hook, """        let recipient = self.data?.peer?.id ?? self.peerId
         if #available(iOS 16.0, *), recipient.namespace == Namespaces.Peer.CloudUser,
@@ -174,6 +174,49 @@ def profile(source: str) -> str:
             return
         }
 """ + hook)
+
+
+def settings_legacy(source: str) -> str:
+    if 'AnyHashable("monkeygram.settings")' in source:
+        return source
+    if "import MonkeyGram\n" not in source:
+        source = "import MonkeyGram\n" + source
+    source = replace(source, "            let items = self.isSettings ? settingsItems(",
+                     "            var items = self.isSettings ? settingsItems(")
+    return replace(source, "            contentHeight += headerHeight\n", """            if self.isSettings, #available(iOS 16.0, *) {
+                items.append((AnyHashable("monkeygram.settings"), [
+                    PeerInfoScreenDisclosureItem(id: 0, text: "MonkeyGram", icon: nil, action: { [weak self] in
+                        guard let controller = self?.controller else { return }
+                        MonkeyGramUIBridge.openSettings(from: controller)
+                    })
+                ]))
+            }
+
+            contentHeight += headerHeight
+""")
+
+
+def settings_screen(source: str) -> str:
+    source = "import MonkeyGram\n" + source
+    source = replace(source, "                guard let self, let action = self.rowActions[id] else {", """                if id == "monkeygram.settings", #available(iOS 16.0, *) {
+                    if let controller = self?.controller {
+                        MonkeyGramUIBridge.openSettings(from: controller)
+                    }
+                    return
+                }
+                guard let self, let action = self.rowActions[id] else {""")
+    source = replace(source, "                let rows = SettingsRowBuilder.build(",
+                     "                var rows = SettingsRowBuilder.build(")
+    return replace(source, r"                let usedIds = Set(rows.sections.flatMap { $0.rows.map(\.id) })", """                if #available(iOS 16.0, *) {
+                    let row = ProfileScreenComponent.disclosureRow(
+                        id: "monkeygram.settings", icon: nil, title: "MonkeyGram", value: .none,
+                        rowsContext: rowsContext, contents: &contents
+                    )
+                    rows.sections.append(ProfileSectionStackView.Section(
+                        id: "monkeygram.settings", header: nil, rows: [row], footer: nil
+                    ))
+                }
+""" + r"                let usedIds = Set(rows.sections.flatMap { $0.rows.map(\.id) })")
 
 
 def chat(source: str) -> str:
@@ -192,12 +235,20 @@ def add_dep(source: str, dependency: str) -> str:
     return replace(source, "    deps = [\n", f"    deps = [\n        {dependency}\n")
 
 
+def profile_screen_deps(source: str) -> str:
+    if BRIDGE in source:
+        return source
+    return replace(source, '    deps = [\n        "//submodules/AccountContext",',
+                   f'    deps = [\n        {BRIDGE}\n        "//submodules/AccountContext",')
+
+
 def apply(telegram: Path) -> None:
     base = telegram / "submodules/TelegramUI"
     components = base / "Components"
     options = components / "Gifts/GiftOptionsScreen"
     setup = components / "Gifts/GiftSetupScreen"
     peer = components / "PeerInfo/PeerInfoScreen"
+    settings = components / "PeerInfo/ProfileScreen"
     patches = {
         options / "Sources/GiftOptionsScreen.swift": gift_options,
         options / "BUILD": lambda source: add_dep(source, BRIDGE),
@@ -207,6 +258,8 @@ def apply(telegram: Path) -> None:
         peer / "BUILD": lambda source: add_dep(
             add_dep(source, BRIDGE), '"//submodules/TelegramUI/Components/Gifts/GiftOptionsScreen",'
         ),
+        settings / "Sources/Settings/SettingsScreenComponent.swift": settings_screen,
+        settings / "BUILD": profile_screen_deps,
         base / "Sources/ChatController.swift": chat,
     }
     marker = "// MonkeyGram native visual gifts"
@@ -219,5 +272,8 @@ def apply(telegram: Path) -> None:
             changes[path] = marker + "\n" + patch(source)
         else:
             changes[path] = patch(source)
+    legacy_path = peer / "Sources/PeerInfoScreen.swift"
+    legacy_source = changes[legacy_path] if legacy_path in changes else legacy_path.read_text()
+    changes[legacy_path] = settings_legacy(legacy_source)
     for path, source in changes.items():
         path.write_text(source)
