@@ -51,6 +51,28 @@ def prepare(checkout: Path, template: Path) -> None:
             partials.provisioning_profile_partial(""",
     )
 
+    td_script = checkout / "third-party/td/build-td-bazel.sh"
+    td_build = td_script.read_text()
+    # CMake can discover Homebrew's ccache outside Bazel's action PATH.
+    # Keep both TDLib builds independent of that optional compiler launcher.
+    td_build = replace_once(
+        td_build,
+        "cmake -DTD_GENERATE_SOURCE_FILES=ON ../td",
+        "cmake -DCCACHE_FOUND:BOOL=OFF -DTD_GENERATE_SOURCE_FILES=ON ../td",
+    )
+    td_build = replace_once(
+        td_build,
+        'cmake -G"Unix Makefiles" -DCMAKE_TOOLCHAIN_FILE=',
+        'cmake -G"Unix Makefiles" -DCCACHE_FOUND:BOOL=OFF -DCMAKE_TOOLCHAIN_FILE=',
+    )
+    # Bazel's action PATH on macOS need not include /usr/sbin.
+    for build_command in ("cmake --build . --", "make tde2e"):
+        td_build = replace_once(
+            td_build,
+            f"{build_command} -j$(sysctl -n hw.ncpu)",
+            f'{build_command} -j"$(/usr/sbin/sysctl -n hw.ncpu 2>/dev/null || echo 2)"',
+        )
+
     config = json.loads(template.read_text())
     for key, name in (
         ("api_id", "TELEGRAM_API_ID"),
@@ -62,6 +84,7 @@ def prepare(checkout: Path, template: Path) -> None:
 
     make.write_text(command)
     ios_rules.write_text(rules[:start] + application + rules[end:])
+    td_script.write_text(td_build)
     output = checkout / "build-input/monkeygram.json"
     output.parent.mkdir(exist_ok=True)
     output.write_text(json.dumps(config))
