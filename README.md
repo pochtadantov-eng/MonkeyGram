@@ -13,11 +13,11 @@ MonkeyGram добавляет к сборке Telegram-iOS локальный м
 
 ## Сборка в Codemagic
 
-1. В Codemagic откройте **Team settings → Code signing identities** и добавьте сертификат Apple Distribution с приватным ключом и профили Ad Hoc для своего Apple Team. Добавьте iPhone в список устройств профилей.
-2. Для `com.monkeygram.app` нужны профиль приложения с Push Notifications и профили расширений с суффиксами `.Share`, `.NotificationContent`, `.NotificationService`, `.SiriIntents`, `.Widget` и `.BroadcastUpload`. Настройте разрешения согласно `Telegram/BUILD` в Telegram-iOS `release-11.5.2`, включая группу приложения там, где она используется. Для своего Bundle ID измените `ios_signing.bundle_identifier` и задайте то же значение в `MONKEYGRAM_BUNDLE_ID`.
-3. Запустите **MonkeyGram iOS** на ветке `main`. После успешной сборки скачайте `MonkeyGram-IPA.zip` и извлеките `MonkeyGram.ipa`. Артефакт подписывается сертификатом из Codemagic.
+1. Запустите **MonkeyGram iOS** на ветке `main` в Codemagic. Workflow использует Xcode 16.0 и Telegram-iOS `release-11.5.2`. Сертификат и профиль подписи для этого шага не нужны.
+2. Скачайте артефакт `MonkeyGram-IPA.zip` и откройте извлечённый `MonkeyGram.ipa` в Feather.
+3. Подпишите приложение в Feather своим сертификатом `.p12` и профилем `.mobileprovision`. Они должны подходить для вашего iPhone и разрешённого Bundle ID. Расширения Telegram исключены из IPA, поэтому в архиве только основное приложение.
 
-На macOS установите сертификат с приватным ключом в связку ключей, укажите папку с профилями через `MONKEYGRAM_PROFILES_DIR` и запустите `bash mod/scripts/build-ios.sh` из корня проекта. Если для одного Bundle ID установлены профили нескольких команд Apple, задайте `MONKEYGRAM_TEAM_ID`. Для подключения клиента под собственными реквизитами задайте `TELEGRAM_API_ID` и `TELEGRAM_API_HASH` как секреты.
+На macOS запустите `bash mod/scripts/build-ios.sh` из корня проекта. Результат появляется в `build/ios/MonkeyGram-IPA.zip`. Для подключения Telegram под собственными реквизитами задайте `TELEGRAM_API_ID` и `TELEGRAM_API_HASH` как секреты. Идентификатор приложения можно переопределить через `MONKEYGRAM_BUNDLE_ID`.
 
 `mod/scripts/inject.py` добавляет модуль MonkeyGram в граф сборки TelegramUI. В сборке используется исходный код Telegram-iOS под GPLv2.
 

@@ -5,9 +5,6 @@ workflows:
     max_build_duration: 120
     environment:
       xcode: "16.0"
-      ios_signing:
-        distribution_type: ad_hoc
-        bundle_identifier: com.monkeygram.app
       vars:
         TELEGRAM_REF: release-11.5.2
     scripts:

@@ -12,38 +12,52 @@ if [[ "$(uname -s)" != Darwin ]] || ! command -v xcodebuild >/dev/null; then
     exit 1
 fi
 
-mkdir -p "$output"
-if ! security find-identity -v -p codesigning | awk '/^[[:space:]]*[1-9][0-9]*\)/ { found = 1 } END { exit !found }'; then
-    echo "Install the Apple signing certificate and its private key in the build keychain." >&2
-    exit 1
-fi
-
-signing_dir="$(mktemp -d)"
-trap 'rm -rf "$signing_dir"' EXIT
-profiles="${MONKEYGRAM_PROFILES_DIR:-$HOME/Library/MobileDevice/Provisioning Profiles}"
-python3 "$root/mod/scripts/prepare-ios-signing.py" "$config" "$profiles" \
-    "$signing_dir" "$signing_dir/monkeygram.json"
-
-mkdir -p "$(dirname "$checkout")"
+mkdir -p "$(dirname "$checkout")" "$output"
 if [[ ! -d "$checkout/.git" ]]; then
     git clone --depth 1 --branch "$telegram_ref" --recurse-submodules \
         --shallow-submodules https://github.com/TelegramMessenger/Telegram-iOS.git "$checkout"
 fi
 
 python3 -B "$root/mod/scripts/inject.py" "$checkout" "$root/mod"
+python3 "$root/mod/scripts/prepare-unsigned-build.py" "$checkout" "$config"
+
 cd "$checkout"
-python3 build-system/Make/Make.py \
+MONKEYGRAM_UNSIGNED_BUILD=1 python3 build-system/Make/Make.py \
     --cacheDir="${MONKEYGRAM_BAZEL_CACHE:-$root/.build/bazel-cache}" \
     build \
-    --configurationPath="$signing_dir/monkeygram.json" \
-    --codesigningInformationPath="$signing_dir" \
+    --configurationPath=build-input/monkeygram.json \
+    --xcodeManagedCodesigning \
     --buildNumber="${BUILD_NUMBER:-1000}" \
     --configuration=release_arm64 \
     --outputBuildArtifactsPath="$output/upstream" \
     2>&1 | tee "$output/build.log"
 
-unzip -tq "$output/upstream/Telegram.ipa"
-cp "$output/upstream/Telegram.ipa" "$output/MonkeyGram.ipa"
+ipa="$output/upstream/Telegram.ipa"
+unzip -tq "$ipa"
+python3 - "$ipa" <<'PYTHON'
+import plistlib
+import sys
+from zipfile import ZipFile
+
+with ZipFile(sys.argv[1]) as archive:
+    entries = archive.namelist()
+    plists = [name for name in entries if name.startswith("Payload/")
+              and name.endswith(".app/Info.plist") and name.count("/") == 2]
+    if len(plists) != 1:
+        sys.exit("Expected exactly one app in the IPA's Payload directory.")
+    app, _, _ = plists[0].rpartition("/")
+    info = plistlib.loads(archive.read(plists[0]))
+    if info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]:
+        sys.exit("Expected an iPhoneOS bundle.")
+    if f"{app}/{info['CFBundleExecutable']}" not in entries:
+        sys.exit("The IPA does not contain its main executable.")
+    if any(name.endswith("/embedded.mobileprovision") or ".appex/" in name
+           or "_CodeSignature/" in name for name in entries):
+        sys.exit("Expected an unsigned IPA with no embedded profiles or extensions.")
+PYTHON
+
+cp "$ipa" "$output/MonkeyGram.ipa"
 cd "$output"
+rm -f MonkeyGram-IPA.zip
 zip -q -j MonkeyGram-IPA.zip MonkeyGram.ipa
 unzip -tq MonkeyGram-IPA.zip
