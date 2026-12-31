@@ -1,10 +1,12 @@
 import SwiftUI
 import UIKit
 
+@available(iOS 16.0, *)
 struct MessageBubble: View {
     @EnvironmentObject var store: Store
     let message: ChatMessage
     var onAddMessage: () -> Void = {}
+    var onEditVisually: () -> Void = {}
     var onChangeLocale: () -> Void = {}
 
     var body: some View {
@@ -14,6 +16,11 @@ struct MessageBubble: View {
                 .contextMenu {
                     Button { onAddMessage() } label: {
                         Label("Добавить сообщение", systemImage: "plus.bubble")
+                    }
+                    if store.canEditVisually && message.kind == .text {
+                        Button { onEditVisually() } label: {
+                            Label("Изменить визуально", systemImage: "pencil")
+                        }
                     }
                     Button { onChangeLocale() } label: {
                         Label("Изменить локаль", systemImage: "character.book.closed")
@@ -44,7 +51,7 @@ struct MessageBubble: View {
                 .font(.body)
                 .foregroundStyle(.primary)
             HStack(spacing: 4) {
-                if message.synthetic {
+                if message.synthetic || store.visualEdits[message.id] != nil {
                     Image(systemName: "sparkle").font(.caption2).foregroundStyle(TG.accent.opacity(0.7))
                 }
                 Text(Fmt.time(message.date)).font(.caption2).foregroundStyle(.secondary)
@@ -79,6 +86,12 @@ struct MessageBubble: View {
                 Text("🎁").font(.system(size: 60))
             }
             Text(message.text).font(.footnote).foregroundStyle(.primary)
+            if let note = message.giftNote {
+                Text(note).font(.footnote)
+            }
+            if message.synthetic {
+                Text("Визуальный подарок").font(.caption2).foregroundStyle(.secondary)
+            }
             HStack(spacing: 4) {
                 Text(Fmt.time(message.date)).font(.caption2).foregroundStyle(.secondary)
                 if message.fromMe {

@@ -1,5 +1,6 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct AddMessageSheet: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss

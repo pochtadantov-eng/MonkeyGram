@@ -1,5 +1,6 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct SettingsView: View {
     @EnvironmentObject var store: Store
 
@@ -51,16 +52,12 @@ struct SettingsView: View {
             }
 
             Section {
-                HStack {
-                    Spacer()
-                    VStack(spacing: 4) {
-                        Text("MonkeyGram").font(.caption).foregroundStyle(.secondary)
-                        Text("1.0.0 · visual-only mod").font(.caption2).foregroundStyle(.secondary)
-                    }
-                    Spacer()
+                NavigationLink {
+                    MonkeyGramTabView()
+                } label: {
+                    Label("MonkeyGram", systemImage: "sparkles")
                 }
             }
-            .listRowBackground(Color.clear)
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Настройки")

@@ -1,5 +1,6 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct WalletView: View {
     @EnvironmentObject var store: Store
     @State private var showSend = false
@@ -59,6 +60,7 @@ struct WalletView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct GramCard: View {
     @EnvironmentObject var store: Store
 
@@ -99,6 +101,7 @@ struct GramCard: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct PickRecipientAndSend: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
@@ -142,6 +145,7 @@ struct PickRecipientAndSend: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct OperationRow: View {
     @EnvironmentObject var store: Store
     let op: Operation
@@ -180,6 +184,7 @@ struct OperationRow: View {
         case .topUp: return "plus.circle.fill"
         case .send: return "paperplane.fill"
         case .giftBuy: return "gift.fill"
+        case .giftSale: return "star.circle.fill"
         case .transfer: return "arrow.up.right.circle.fill"
         }
     }
@@ -187,7 +192,7 @@ struct OperationRow: View {
     private var iconColor: Color {
         switch op.kind {
         case .topUp: return .green
-        case .giftBuy: return TG.stars
+        case .giftBuy, .giftSale: return TG.stars
         case .transfer: return TG.accent
         case .send: return TG.accent
         }

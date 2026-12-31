@@ -1,31 +1,34 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct GiftMarketView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     let peer: Peer
-    var onSend: (Gift) -> Void
+    var incoming = false
+    var collectiblesOnly = false
+    var onSend: (Gift, GiftDelivery, String) -> Bool
 
     @State private var tab = 0
 
     var body: some View {
         VStack(spacing: 0) {
             BalanceHeader()
-            Picker("", selection: $tab) {
-                Text("Обычные").tag(0)
-                Text("Премиум").tag(1)
-                Text("NFT").tag(2)
+            if !collectiblesOnly {
+                Picker("", selection: $tab) {
+                    Text("Обычные").tag(0)
+                    Text("Коллекционные").tag(1)
+                }
+                .pickerStyle(.segmented)
+                .padding()
             }
-            .pickerStyle(.segmented)
-            .padding()
 
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
                     ForEach(currentList) { gift in
                         NavigationLink {
-                            GiftDetailView(gift: gift, peer: peer) { g in
-                                onSend(g)
-                                dismiss()
+                            GiftDetailView(gift: gift, peer: peer, incoming: incoming) { gift, delivery, note in
+                                if onSend(gift, delivery, note), !collectiblesOnly { dismiss() }
                             }
                         } label: {
                             GiftCard(gift: gift)
@@ -36,7 +39,7 @@ struct GiftMarketView: View {
                 .padding()
             }
         }
-        .navigationTitle("Подарить — \(peer.name)")
+        .navigationTitle(incoming ? "Подарок от \(peer.name)" : "Подарки для \(peer.name)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -46,14 +49,15 @@ struct GiftMarketView: View {
     }
 
     private var currentList: [Gift] {
+        if collectiblesOnly { return GiftCatalog.nft }
         switch tab {
-        case 1: return GiftCatalog.premium
-        case 2: return GiftCatalog.nft
-        default: return GiftCatalog.regular
+        case 1: return GiftCatalog.nft
+        default: return GiftCatalog.regular.filter(\.isRegularVisualGift)
         }
     }
 }
 
+@available(iOS 16.0, *)
 struct BalanceHeader: View {
     @EnvironmentObject var store: Store
 
@@ -61,13 +65,13 @@ struct BalanceHeader: View {
         HStack(spacing: 10) {
             BalancePill(symbol: "⭐", value: Fmt.int(store.wallet.stars), color: TG.stars)
             BalancePill(symbol: "💎", value: Fmt.dec(store.wallet.ton), color: TG.ton)
-            BalancePill(symbol: "G", value: Fmt.int(store.wallet.gram), color: TG.gram)
         }
         .padding(.horizontal)
         .padding(.top, 8)
     }
 }
 
+@available(iOS 16.0, *)
 struct BalancePill: View {
     let symbol: String
     let value: String
@@ -84,6 +88,7 @@ struct BalancePill: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct GiftCard: View {
     let gift: Gift
 

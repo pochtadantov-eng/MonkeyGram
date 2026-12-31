@@ -1,5 +1,6 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct ChatsListView: View {
     @EnvironmentObject var store: Store
     @State private var searchText = ""
@@ -22,13 +23,14 @@ struct ChatsListView: View {
         .searchable(text: $searchText, prompt: "Поиск")
         .navigationTitle("Чаты")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Image(systemName: "square.and.pencil").foregroundStyle(TG.accent)
             }
         }
     }
 }
 
+@available(iOS 16.0, *)
 struct ChatRow: View {
     @EnvironmentObject var store: Store
     let peer: Peer

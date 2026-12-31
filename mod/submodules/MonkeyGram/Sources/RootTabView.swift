@@ -1,5 +1,6 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct RootTabView: View {
     @State private var selection = 2
 
@@ -16,10 +17,6 @@ struct RootTabView: View {
             NavigationStack { ChatsListView() }
                 .tabItem { Label("Чаты", systemImage: "message.fill") }
                 .tag(2)
-
-            NavigationStack { MonkeyGramTabView() }
-                .tabItem { Label("MonkeyGram", systemImage: "sparkles") }
-                .tag(3)
 
             NavigationStack { SettingsView() }
                 .tabItem { Label("Настройки", systemImage: "gearshape.fill") }

@@ -1,5 +1,6 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct ContactsView: View {
     @EnvironmentObject var store: Store
 
@@ -7,7 +8,7 @@ struct ContactsView: View {
         List {
             Section {
                 ForEach(store.peers) { peer in
-                    NavigationLink(destination: PeerProfileView(peer: peer)) {
+                    NavigationLink(destination: ChatView(peer: peer, opensProfile: true)) {
                         ContactRow(peer: peer)
                     }
                 }
@@ -20,6 +21,7 @@ struct ContactsView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct ContactRow: View {
     let peer: Peer
 
@@ -39,6 +41,7 @@ struct ContactRow: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct AvatarView: View {
     let peer: Peer
     let size: CGFloat

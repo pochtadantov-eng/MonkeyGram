@@ -1,7 +1,10 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct GiftSendAnimationView: View {
-    let gift: Gift
+    let receipt: GiftReceipt
+    private var gift: Gift { receipt.gift }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var onEnd: () -> Void
 
     @State private var phase: CGFloat = 0
@@ -35,22 +38,26 @@ struct GiftSendAnimationView: View {
             }
 
             VStack {
-                Spacer()
                 VStack(spacing: 4) {
-                    Text("Подарок отправлен").font(.headline).foregroundStyle(.white)
-                    Text(gift.name).font(.caption).foregroundStyle(.white.opacity(0.85))
+                    Text(receipt.title).font(.headline).foregroundStyle(.white)
+                    Text("MonkeyGram · Визуальный подарок").font(.caption).foregroundStyle(.white.opacity(0.85))
                 }
                 .padding(.horizontal, 24).padding(.vertical, 12)
                 .background(Capsule().fill(.black.opacity(0.4)))
-                .padding(.bottom, 80)
+                .multilineTextAlignment(.center)
+                .padding(.top, 16)
+                .padding(.horizontal)
                 .opacity(phase > 0.4 ? 1 : 0)
+                Spacer()
             }
         }
-        .onAppear {
-            withAnimation(.spring(response: 0.6, dampingFraction: 0.65)) {
+        .task {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.6, dampingFraction: 0.65)) {
                 phase = 1
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { onEnd() }
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            onEnd()
         }
     }
 

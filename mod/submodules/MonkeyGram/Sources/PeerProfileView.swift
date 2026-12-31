@@ -1,13 +1,11 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct PeerProfileView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     let peer: Peer
-    var onSendGift: (() -> Void)?
-
-    @State private var showMarket = false
-    @State private var sentGift: Gift?
+    var onSendGift: () -> Void
 
     private var gifts: [OwnedGift] {
         store.giftsReceived(by: peer.id)
@@ -30,7 +28,7 @@ struct PeerProfileView: View {
 
                         HStack(spacing: 20) {
                             ProfileAction(icon: "message.fill", title: "Чат") { dismiss() }
-                            ProfileAction(icon: "gift.fill", title: "Подарок") { onSendGift?(); showMarket = true }
+                            ProfileAction(icon: "gift.fill", title: "Подарок") { onSendGift() }
                             ProfileAction(icon: "banknote.fill", title: "Деньги") { }
                             ProfileAction(icon: "bell.fill", title: "Уведом.") { }
                         }
@@ -73,9 +71,9 @@ struct PeerProfileView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
-                    Button { showMarket = true } label: { Label("Отправить подарок", systemImage: "gift") }
+                    Button(action: onSendGift) label: { Label("Отправить подарок", systemImage: "gift") }
                     Button { } label: { Label("Отправить деньги", systemImage: "banknote") }
                     Button { } label: { Label("Поделиться контактом", systemImage: "square.and.arrow.up") }
                     Button(role: .destructive) { } label: { Label("Заблокировать", systemImage: "nosign") }
@@ -84,24 +82,11 @@ struct PeerProfileView: View {
                 }
             }
         }
-        .sheet(isPresented: $showMarket) {
-            NavigationStack {
-                GiftMarketView(peer: peer) { gift in
-                    showMarket = false
-                    if store.sendGift(gift, to: peer.id) {
-                        sentGift = gift
-                    }
-                }
-            }
-        }
-        .overlay {
-            if let g = sentGift {
-                GiftSendAnimationView(gift: g) { sentGift = nil }
-            }
-        }
+
     }
 }
 
+@available(iOS 16.0, *)
 struct ProfileAction: View {
     let icon: String
     let title: String
@@ -121,6 +106,7 @@ struct ProfileAction: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct GiftTileView: View {
     let owned: OwnedGift
 

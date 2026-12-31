@@ -1,17 +1,29 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct ChatView: View {
     @EnvironmentObject var store: Store
     let peer: Peer
 
     @State private var draft = ""
-    @State private var showProfile = false
+    @State private var showProfile: Bool
+    @State private var openMarketAfterProfile = false
+    @State private var incomingGift = false
+    @State private var editing: UUID?
+    @State private var draftBeforeEditing = ""
+    @FocusState private var composerFocused: Bool
     @State private var showMarket = false
     @State private var showMoney = false
     @State private var addAfter: UUID?
     @State private var localeHint: String?
-    @State private var animatingGift: Gift?
+    @State private var animatingGift: GiftReceipt?
+    @State private var pendingGift: GiftReceipt?
     @State private var animatingMoney: (amount: Double, currency: Currency)?
+
+    init(peer: Peer, opensProfile: Bool = false) {
+        self.peer = peer
+        self._showProfile = State(initialValue: opensProfile)
+    }
 
     var body: some View {
         ZStack {
@@ -24,6 +36,7 @@ struct ChatView: View {
                                 MessageBubble(
                                     message: msg,
                                     onAddMessage: { addAfter = msg.id },
+                                    onEditVisually: { beginEditing(msg) },
                                     onChangeLocale: { changeLocale() }
                                 )
                                 .id(msg.id)
@@ -37,18 +50,27 @@ struct ChatView: View {
                             proxy.scrollTo(last.id, anchor: .bottom)
                         }
                     }
-                    .onChange(of: store.messages.count) { _, _ in
+                    .onChange(of: store.messages.count) { _ in
                         if let last = store.messages(for: peer.id).last {
                             withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
                         }
                     }
                 }
 
-                ChatComposer(draft: $draft, onSend: send, onAttach: { showMoney = true })
+                if editing != nil {
+                    HStack {
+                        Label("Визуальная правка", systemImage: "pencil")
+                        Spacer()
+                        Button("Отмена", action: finishEditing)
+                    }
+                    .font(.footnote)
+                    .padding(.horizontal)
+                }
+                ChatComposer(draft: $draft, focused: $composerFocused, onSend: send, onAttach: { showMoney = true })
             }
 
             if let g = animatingGift {
-                GiftSendAnimationView(gift: g) { animatingGift = nil }
+                GiftSendAnimationView(receipt: g) { animatingGift = nil }
                     .transition(.opacity)
             }
             if let m = animatingMoney {
@@ -71,27 +93,45 @@ struct ChatView: View {
                     }
                 }
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button { showMarket = true } label: { Label("Отправить подарок", systemImage: "gift") }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button { showProfile = true } label: {
+                    AvatarView(peer: peer, size: 32)
+                }
+                .accessibilityLabel("Профиль")
+                .contextMenu {
+                    if store.canReceiveVisually {
+                        Button { openMarket(incoming: true) } label: {
+                            Label("Отправить себе подарок", systemImage: "gift.circle")
+                        }
+                    }
+                    Button { openMarket(incoming: false) } label: { Label("Отправить подарок", systemImage: "gift") }
                     Button { showMoney = true } label: { Label("Отправить деньги", systemImage: "banknote") }
                     Button { showProfile = true } label: { Label("Профиль", systemImage: "person.circle") }
                     Button(role: .destructive) { changeLocale() } label: { Label("Сменить локаль", systemImage: "character.book.closed") }
-                } label: {
-                    Image(systemName: "ellipsis").rotationEffect(.degrees(90))
                 }
             }
         }
-        .sheet(isPresented: $showProfile) {
-            NavigationStack { PeerProfileView(peer: peer, onSendGift: { showProfile = false; showMarket = true }) }
-        }
-        .sheet(isPresented: $showMarket) {
+        .sheet(isPresented: $showProfile, onDismiss: {
+            if openMarketAfterProfile {
+                openMarketAfterProfile = false
+                openMarket(incoming: false)
+            }
+        }) {
             NavigationStack {
-                GiftMarketView(peer: peer) { gift in
-                    showMarket = false
-                    if store.sendGift(gift, to: peer.id) {
-                        animatingGift = gift
-                    }
+                PeerProfileView(peer: peer) {
+                    openMarketAfterProfile = true
+                    showProfile = false
+                }
+            }
+        }
+        .sheet(isPresented: $showMarket, onDismiss: {
+            animatingGift = pendingGift
+            pendingGift = nil
+        }) {
+            NavigationStack {
+                GiftMarketView(peer: peer, incoming: incomingGift) { gift, delivery, note in
+                    pendingGift = store.sendGift(gift, to: peer, delivery: delivery, note: note)
+                    return pendingGift != nil
                 }
             }
         }
@@ -112,11 +152,34 @@ struct ChatView: View {
         }
     }
 
+    private func openMarket(incoming: Bool) {
+        incomingGift = incoming
+        showMarket = true
+    }
+
+    private func beginEditing(_ message: ChatMessage) {
+        if editing == nil { draftBeforeEditing = draft }
+        editing = message.id
+        draft = store.displayText(for: message)
+        composerFocused = true
+    }
+
+    private func finishEditing() {
+        editing = nil
+        draft = draftBeforeEditing
+        draftBeforeEditing = ""
+    }
+
     private func send() {
-        let t = draft.trimmingCharacters(in: .whitespaces)
-        guard !t.isEmpty else { return }
-        store.sendText(t, to: peer.id)
-        draft = ""
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        if let messageId = editing {
+            store.editVisually(messageId, text: text)
+            finishEditing()
+        } else {
+            store.sendText(text, to: peer.id)
+            draft = ""
+        }
     }
 
     private func changeLocale() {
@@ -139,8 +202,10 @@ struct AddMessageSheetTarget: Identifiable, Equatable {
     let id: UUID
 }
 
+@available(iOS 16.0, *)
 struct ChatComposer: View {
     @Binding var draft: String
+    var focused: FocusState<Bool>.Binding
     var onSend: () -> Void
     var onAttach: () -> Void
 
@@ -152,6 +217,7 @@ struct ChatComposer: View {
                     .frame(width: 32, height: 32)
             }
             TextField("Сообщение", text: $draft, axis: .vertical)
+                .focused(focused)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .background(Capsule().fill(Color(.systemBackground)))
@@ -171,6 +237,7 @@ struct ChatComposer: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct LocaleHintView: View {
     let text: String
     var body: some View {

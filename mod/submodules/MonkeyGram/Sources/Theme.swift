@@ -1,11 +1,17 @@
 import SwiftUI
+import UIKit
 
+@available(iOS 16.0, *)
 enum TG {
-    static let accent = Color(red: 0.16, green: 0.56, blue: 0.95)
-    static let outgoing = Color(red: 0.75, green: 0.95, blue: 0.70)
+    static let accent = Color(red: 0.39, green: 0.26, blue: 0.73)
+    static let outgoing = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.25, green: 0.20, blue: 0.40, alpha: 1)
+            : UIColor(red: 0.91, green: 0.87, blue: 1.0, alpha: 1)
+    })
     static let incoming = Color(.systemBackground)
     static let bg = Color(.systemGroupedBackground)
-    static let chatBg = Color(red: 0.95, green: 0.95, blue: 0.97)
+    static let chatBg = Color(.systemGroupedBackground)
     static let stars = Color(red: 0.98, green: 0.72, blue: 0.08)
     static let ton = Color(red: 0.00, green: 0.52, blue: 0.84)
     static let gram = Color(red: 0.26, green: 0.62, blue: 0.95)
@@ -38,7 +44,7 @@ enum Fmt {
         let f = NumberFormatter()
         f.numberStyle = .decimal
         f.groupingSeparator = " "
-        f.maximumFractionDigits = 2
+        f.maximumFractionDigits = 9
         f.minimumFractionDigits = 2
         return f
     }()
@@ -62,6 +68,7 @@ enum Fmt {
     }
 }
 
+@available(iOS 16.0, *)
 enum Avatar {
     static let palette: [Color] = [
         Color(red: 0.95, green: 0.42, blue: 0.42),
@@ -72,7 +79,7 @@ enum Avatar {
         Color(red: 0.95, green: 0.42, blue: 0.68)
     ]
     static func color(for seed: String) -> Color {
-        let h = abs(seed.hashValue)
-        return palette[h % palette.count]
+        let index = seed.hashValue.magnitude % UInt(palette.count)
+        return palette[Int(index)]
     }
 }

@@ -1,7 +1,9 @@
 import UIKit
 import SwiftUI
 
-@objc public final class MonkeyGramUIBridge: NSObject {
+@available(iOS 16.0, *)
+@MainActor
+@objc(MonkeyGramUIBridge) public final class MonkeyGramUIBridge: NSObject {
     private static let installedWindows = NSHashTable<UIWindow>.weakObjects()
     private static var presenting = false
 
@@ -54,6 +56,8 @@ import SwiftUI
     }
 }
 
+@available(iOS 16.0, *)
+@MainActor
 private struct MonkeyGramRootHost: View {
     @StateObject private var store = Store.shared
     var onClose: () -> Void

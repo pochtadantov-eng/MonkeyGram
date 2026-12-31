@@ -33,6 +33,24 @@ struct Gift: Identifiable, Codable, Hashable {
     var rarity: Int        // 0 for regular, 15..100 for NFT, special for premium
     var limitedLeft: Int?
     var backdrop: String?  // hex color for NFT backdrop
+    var collectibleNumber: Int?
+
+    var isRegularVisualGift: Bool {
+        tier == .regular && currency == .stars && (15...100).contains(price)
+    }
+}
+
+enum GiftDelivery: String, CaseIterable, Identifiable {
+    case sent, transferred, purchased
+
+    var id: String { rawValue }
+    var isIncoming: Bool { self != .sent }
+}
+
+struct GiftReceipt: Identifiable {
+    let id: UUID
+    let gift: Gift
+    let title: String
 }
 
 struct Peer: Identifiable, Codable, Hashable {
@@ -54,6 +72,7 @@ struct ChatMessage: Identifiable, Codable, Hashable {
     var text: String
     var date: Date
     var giftId: String?
+    var giftNote: String?
     var transferAmount: Double?
     var transferCurrency: Currency?
     var localeTag: String?    // when locale was changed
@@ -70,7 +89,7 @@ struct OwnedGift: Identifiable, Codable, Hashable {
 }
 
 struct Operation: Identifiable, Codable, Hashable {
-    enum Kind: String, Codable { case topUp, send, giftBuy, transfer }
+    enum Kind: String, Codable { case topUp, send, giftBuy, giftSale, transfer }
     var id: UUID = UUID()
     var kind: Kind
     var currency: Currency

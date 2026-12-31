@@ -6,11 +6,12 @@ wire it into the TelegramUI build graph so it ships with the main app.
 Usage:
     inject.py <telegram-ios-root> <mod-root>
 """
-import os
 import re
 import shutil
 import sys
 import pathlib
+
+import native_gifts
 
 
 def main() -> int:
@@ -20,6 +21,12 @@ def main() -> int:
 
     tg_root = pathlib.Path(sys.argv[1]).resolve()
     mod_root = pathlib.Path(sys.argv[2]).resolve()
+
+    try:
+        native_gifts.apply(tg_root)
+    except (OSError, ValueError) as error:
+        print(f"[!] MonkeyGram native gift integration: {error}", file=sys.stderr)
+        return 1
 
     # 1. Copy the submodule into Telegram-iOS
     src = mod_root / "submodules" / "MonkeyGram"

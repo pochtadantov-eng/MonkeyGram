@@ -1,5 +1,6 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct SendMoneySheet: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
@@ -20,7 +21,22 @@ struct SendMoneySheet: View {
         }
     }
 
-    private var canSend: Bool { amount > 0 && amount <= available }
+    private var canSend: Bool {
+        guard amount > 0 && amount <= available else { return false }
+        switch currency {
+        case .stars: return Int64(exactly: amount).map { $0 <= store.wallet.stars } ?? false
+        case .gram: return Int64(exactly: amount).map { $0 <= store.wallet.gram } ?? false
+        case .ton: return true
+        }
+    }
+
+    private var availableText: String {
+        switch currency {
+        case .stars: return Fmt.int(store.wallet.stars)
+        case .gram: return Fmt.int(store.wallet.gram)
+        case .ton: return Fmt.dec(store.wallet.ton)
+        }
+    }
 
     var body: some View {
         Form {
@@ -49,7 +65,7 @@ struct SendMoneySheet: View {
                     Text(currency.symbol).font(.title).foregroundStyle(.secondary)
                 }
 
-                Text("Доступно: \(currency == .ton ? Fmt.dec(available) : Fmt.int(Int64(available))) \(currency.symbol)")
+                Text("Доступно: \(availableText) \(currency.symbol)")
                     .font(.caption).foregroundStyle(.secondary)
             }
 

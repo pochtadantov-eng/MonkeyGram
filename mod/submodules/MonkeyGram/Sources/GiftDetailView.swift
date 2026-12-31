@@ -1,11 +1,20 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct GiftDetailView: View {
     @EnvironmentObject var store: Store
-    @Environment(\.dismiss) private var dismiss
     let gift: Gift
     let peer: Peer
-    var onSend: (Gift) -> Void
+    let incoming: Bool
+    var onSend: (Gift, GiftDelivery, String) -> Void
+
+    @State private var delivery: GiftDelivery = .transferred
+    @State private var confirming = false
+    @State private var submitted = false
+
+    private var canSend: Bool {
+        !submitted && (incoming ? store.canReceiveVisually : store.canAfford(gift))
+    }
 
     @State private var note = ""
 
@@ -22,6 +31,9 @@ struct GiftDetailView: View {
 
                 VStack(spacing: 6) {
                     Text(gift.name).font(.title.bold())
+                    if let number = gift.collectibleNumber {
+                        Text("#\(number)").font(.subheadline.monospacedDigit())
+                    }
                     if gift.tier == .nft, let left = gift.limitedLeft {
                         Text("NFT · редкость \(gift.rarity)% · осталось \(left)")
                             .font(.caption).foregroundStyle(.secondary)
@@ -46,25 +58,41 @@ struct GiftDetailView: View {
                 }
                 .padding(.horizontal)
 
+                if incoming {
+                    Picker("Способ получения", selection: $delivery) {
+                        Text("Передал(а)").tag(GiftDelivery.transferred)
+                        Text("Купил(а)").tag(GiftDelivery.purchased)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal)
+                }
+
                 Button {
-                    onSend(gift)
-                    dismiss()
+                    confirming = true
                 } label: {
                     HStack {
                         Image(systemName: "paperplane.fill")
-                        Text(store.canAfford(gift) ? "Подарить — \(peer.name)" : "Недостаточно средств")
+                        Text(incoming ? "Получить визуально" : (canSend ? "Отправить" : "Недостаточно средств"))
                     }
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding()
-                    .background(store.canAfford(gift) ? TG.accent : Color.gray)
+                    .background(canSend ? TG.accent : Color.gray)
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
                 .padding(.horizontal)
-                .disabled(!store.canAfford(gift))
+                .disabled(!canSend)
             }
             .padding(.vertical)
+        }
+        .confirmationDialog("Визуальный подарок", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Отправить") {
+                guard canSend else { return }
+                submitted = true
+                onSend(gift, incoming ? delivery : .sent, note.trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            Button("Отмена", role: .cancel) {}
         }
         .navigationTitle(gift.name)
         .navigationBarTitleDisplayMode(.inline)

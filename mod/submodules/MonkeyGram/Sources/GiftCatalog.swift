@@ -23,14 +23,14 @@ enum GiftCatalog {
     ]
 
     static let nft: [Gift] = [
-        Gift(id: "n-monkey",  name: "Lunar Monkey",   emoji: "🐒",  price: 5000,   currency: .stars, tier: .nft, rarity: 15, limitedLeft: 1200,  backdrop: "7C4DFF"),
-        Gift(id: "n-crystal", name: "Crystal Heart",  emoji: "💠",  price: 7500,   currency: .stars, tier: .nft, rarity: 22, limitedLeft: 800,   backdrop: "00B0FF"),
-        Gift(id: "n-torch",   name: "Eternal Torch",  emoji: "🔥",  price: 10000,  currency: .stars, tier: .nft, rarity: 30, limitedLeft: 500,   backdrop: "FF6E40"),
-        Gift(id: "n-helmet",  name: "Helmet of Zeus", emoji: "⛑",   price: 15000,  currency: .stars, tier: .nft, rarity: 42, limitedLeft: 300,   backdrop: "00BFA5"),
-        Gift(id: "n-swan",    name: "Golden Swan",    emoji: "🦢",  price: 25000,  currency: .stars, tier: .nft, rarity: 55, limitedLeft: 150,   backdrop: "FFD600"),
-        Gift(id: "n-phoenix", name: "Phoenix Feather",emoji: "🪶",  price: 40000,  currency: .stars, tier: .nft, rarity: 70, limitedLeft: 80,    backdrop: "F50057"),
-        Gift(id: "n-dragon",  name: "Pixel Dragon",   emoji: "🐉",  price: 60000,  currency: .stars, tier: .nft, rarity: 85, limitedLeft: 30,    backdrop: "6200EA"),
-        Gift(id: "n-galaxy",  name: "Galaxy Egg",     emoji: "🥚",  price: 100000, currency: .stars, tier: .nft, rarity: 100, limitedLeft: 10,  backdrop: "1A237E")
+        Gift(id: "n-monkey",  name: "Lunar Monkey",   emoji: "🐒",  price: 5000,   currency: .stars, tier: .nft, rarity: 15, limitedLeft: 1200,  backdrop: "7C4DFF", collectibleNumber: 138),
+        Gift(id: "n-crystal", name: "Crystal Heart",  emoji: "💠",  price: 6, currency: .ton, tier: .nft, rarity: 22, limitedLeft: 800,   backdrop: "00B0FF", collectibleNumber: 265),
+        Gift(id: "n-torch",   name: "Eternal Torch",  emoji: "🔥",  price: 10000,  currency: .stars, tier: .nft, rarity: 30, limitedLeft: 500,   backdrop: "FF6E40", collectibleNumber: 392),
+        Gift(id: "n-helmet",  name: "Helmet of Zeus", emoji: "⛑",   price: 12, currency: .ton, tier: .nft, rarity: 42, limitedLeft: 300,   backdrop: "00BFA5", collectibleNumber: 519),
+        Gift(id: "n-swan",    name: "Golden Swan",    emoji: "🦢",  price: 25000,  currency: .stars, tier: .nft, rarity: 55, limitedLeft: 150,   backdrop: "FFD600", collectibleNumber: 646),
+        Gift(id: "n-phoenix", name: "Phoenix Feather",emoji: "🪶",  price: 18, currency: .ton, tier: .nft, rarity: 70, limitedLeft: 80,    backdrop: "F50057", collectibleNumber: 773),
+        Gift(id: "n-dragon",  name: "Pixel Dragon",   emoji: "🐉",  price: 60000,  currency: .stars, tier: .nft, rarity: 85, limitedLeft: 30,    backdrop: "6200EA", collectibleNumber: 900),
+        Gift(id: "n-galaxy",  name: "Galaxy Egg",     emoji: "🥚",  price: 24, currency: .ton, tier: .nft, rarity: 100, limitedLeft: 10,  backdrop: "1A237E", collectibleNumber: 1027)
     ]
 
     static func gift(id: String) -> Gift? {

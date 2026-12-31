@@ -1,5 +1,6 @@
 import SwiftUI
 
+@available(iOS 16.0, *)
 struct StarsBalanceView: View {
     @EnvironmentObject var store: Store
 
@@ -35,6 +36,7 @@ struct StarsBalanceView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct TonBalanceView: View {
     @EnvironmentObject var store: Store
 
@@ -71,6 +73,7 @@ struct TonBalanceView: View {
     }
 }
 
+@available(iOS 16.0, *)
 struct BigBalanceCard: View {
     let title: String
     let amount: String

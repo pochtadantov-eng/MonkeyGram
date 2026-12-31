@@ -16,7 +16,13 @@
 }
 
 + (void)mg_windowDidBecomeKey:(NSNotification *)note {
-    UIWindow *window = (UIWindow *)note.object;
+    if (@available(iOS 16.0, *)) {
+        [self attachMonkeyGramToWindow:note.object];
+    }
+}
+
++ (void)attachMonkeyGramToWindow:(id)object {
+    UIWindow *window = (UIWindow *)object;
     if (![window isKindOfClass:[UIWindow class]]) return;
 
     dispatch_async(dispatch_get_main_queue(), ^{
