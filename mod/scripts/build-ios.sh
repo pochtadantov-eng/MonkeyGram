@@ -13,6 +13,15 @@ if [[ "$(uname -s)" != Darwin ]] || ! command -v xcodebuild >/dev/null; then
 fi
 
 mkdir -p "$(dirname "$checkout")" "$output"
+{
+    if ! xcrun --sdk iphoneos metal --version >/dev/null 2>&1; then
+        echo "Installing the Xcode Metal Toolchain for iPhoneOS."
+        xcodebuild -downloadComponent MetalToolchain
+        xcrun --kill-cache
+    fi
+    xcrun --sdk iphoneos metal --version
+} 2>&1 | tee "$output/build.log"
+
 if [[ ! -d "$checkout/.git" ]]; then
     git clone --depth 1 --branch "$telegram_ref" --recurse-submodules \
         --shallow-submodules https://github.com/TelegramMessenger/Telegram-iOS.git "$checkout"
@@ -30,7 +39,7 @@ MONKEYGRAM_UNSIGNED_BUILD=1 python3 build-system/Make/Make.py \
     --buildNumber="${BUILD_NUMBER:-1000}" \
     --configuration=release_arm64 \
     --outputBuildArtifactsPath="$output/upstream" \
-    2>&1 | tee "$output/build.log"
+    2>&1 | tee -a "$output/build.log"
 
 ipa="$output/upstream/Telegram.ipa"
 unzip -tq "$ipa"
