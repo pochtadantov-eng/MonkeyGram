@@ -2,7 +2,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-telegram_ref="${TELEGRAM_REF:-release-11.5.2}"
+telegram_ref="${TELEGRAM_REF:-release-13.5}"
 checkout="${TELEGRAM_CHECKOUT:-$root/.build/telegram-ios}"
 output="$root/build/ios"
 config="$root/mod/configuration/monkeygram.json"

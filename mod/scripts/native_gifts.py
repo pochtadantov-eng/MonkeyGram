@@ -13,60 +13,87 @@ def replace(source: str, old: str, new: str, expected: int = 1) -> str:
 
 
 def gift_options(source: str) -> str:
-    source = replace(source, "import UndoUI\n", "import UndoUI\nimport MonkeyGram\n")
-    source = replace(source, "    let hasBirthday: Bool\n", """    let hasBirthday: Bool
+    source = "import MonkeyGram\n" + source
+    source = replace(source, "    let opensCollectibles: Bool\n", """    let opensCollectibles: Bool
     let monkeyGramVisual: Bool
 """)
-    source = replace(source, "        hasBirthday: Bool,\n        completion:", """        hasBirthday: Bool,
+    source = replace(source, "        opensCollectibles: Bool,\n", """        opensCollectibles: Bool,
+        monkeyGramVisual: Bool,
+""")
+    source = replace(source, "        opensCollectibles: Bool = false,\n", """        opensCollectibles: Bool = false,
         monkeyGramVisual: Bool = false,
-        completion:""", expected=2)
-    source = replace(source, "        self.hasBirthday = hasBirthday\n", """        self.hasBirthday = hasBirthday
+""")
+    source = replace(source, "        self.opensCollectibles = opensCollectibles\n", """        self.opensCollectibles = opensCollectibles
         self.monkeyGramVisual = monkeyGramVisual
 """)
-    source = replace(source, "        if lhs.context !== rhs.context {", """        if lhs.monkeyGramVisual != rhs.monkeyGramVisual || lhs.context !== rhs.context {""")
-    source = replace(source, "                    let filteredGifts: [StarGift] = sortedGifts.filter {\n", """                    let filteredGifts: [StarGift] = sortedGifts.filter {
-                        if self.component?.monkeyGramVisual == true {
-                            guard (15...100).contains($0.price), $0.availability?.remains != 0, $0.soldOut == nil else {
-                                return false
-                            }
-                        }
-""")
-    source = replace(source, "                                                        subject: .starGift(gift),\n", """                                                        subject: .starGift(gift),
-                                                        monkeyGramVisual: component.monkeyGramVisual,
-""")
-    source = replace(source, "            if self.component == nil {\n                self.starsStateDisposable", """            if self.component == nil && !component.monkeyGramVisual {
-                self.starsStateDisposable""")
-    source = replace(source, "            let balanceTitleSize = self.balanceTitle.update(", """            let visualBalance: StarsAmount?
-            if component.monkeyGramVisual, #available(iOS 16.0, *) {
-                visualBalance = StarsAmount(value: NativeVisualGifts.stars, nanos: 0)
-            } else {
-                visualBalance = nil
-            }
-            let balanceTitleSize = self.balanceTitle.update(""")
-    source = replace(source, "string: strings.Stars_Purchase_Balance,", 'string: component.monkeyGramVisual ? "Визуальный баланс" : strings.Stars_Purchase_Balance,')
-    source = replace(source, "self.starsState?.balance ?? StarsAmount.zero", "visualBalance ?? self.starsState?.balance ?? StarsAmount.zero")
-    source = replace(source, "            if let premiumProducts = state.premiumProducts {", "            if !component.monkeyGramVisual, let premiumProducts = state.premiumProducts {")
-    source = replace(source, "string: strings.Gift_Options_Gift_Title,", 'string: component.monkeyGramVisual ? "Визуальные подарки" : strings.Gift_Options_Gift_Title,')
-    source = replace(source, "parseMarkdownIntoAttributedString(strings.Gift_Options_Gift_Text(peerName).string,", 'parseMarkdownIntoAttributedString(component.monkeyGramVisual ? "Подарок увидите только вы. Получатель: \\(peerName)." : strings.Gift_Options_Gift_Text(peerName).string,')
-    source = replace(source, "                        let introController = component.context.sharedContext.makeStarsIntroScreen", """                        guard !component.monkeyGramVisual else { return }
-                        let introController = component.context.sharedContext.makeStarsIntroScreen""")
-    source = replace(source, "            hasBirthday: hasBirthday,\n            completion:", """            hasBirthday: hasBirthday,
+    source = replace(source, "        if lhs.context !== rhs.context {",
+                     "        if lhs.monkeyGramVisual != rhs.monkeyGramVisual || lhs.context !== rhs.context {")
+    source = replace(source, "            opensCollectibles: opensCollectibles,\n", """            opensCollectibles: opensCollectibles,
             monkeyGramVisual: monkeyGramVisual,
-            completion:""")
-    # Keep Premium and its navigation out of this catalog.
-    source = replace(source, "            let premiumTitleSize = self.premiumTitle.update(", """            if !component.monkeyGramVisual {
-            let premiumTitleSize = self.premiumTitle.update(""")
-    source = replace(source, "            if self.chevronImage == nil", """            }
-            if self.chevronImage == nil""")
-    source = replace(source, "            let premiumDescriptionString = parseMarkdown", """            if !component.monkeyGramVisual {
-            let premiumDescriptionString = parseMarkdown""")
-    source = replace(source, "            contentHeight += 11.0", """            contentHeight += 11.0
-            }""")
+""")
+    source = replace(source, "                        let filteredGifts: [StarGift] = sortedGifts.filter {\n", """                        let filteredGifts: [StarGift] = sortedGifts.filter {
+                            if self.component?.monkeyGramVisual == true {
+                                guard case let .generic(gift) = $0,
+                                      (15...100).contains(gift.price), gift.availability?.remains != 0,
+                                      (gift.availability?.resale ?? 0) == 0,
+                                      gift.upgradeStars == nil, !gift.flags.contains(.isAuction),
+                                      !gift.flags.contains(.requiresPremium) else { return false }
+                            }
+""")
+    source = replace(source, "                if case let .generic(gift) = gift {\n                    if !skipDateCheck", """                if component.monkeyGramVisual {
+                    guard case let .generic(gift) = gift else { return }
+                    mainController.push(GiftSetupScreen(
+                        context: context, peerId: component.peerId, subject: .starGift(gift, nil),
+                        monkeyGramVisual: true
+                    ))
+                    return
+                }
+                if case let .generic(gift) = gift {
+                    if !skipDateCheck""")
+    source = replace(source, "            let isPremiumDisabled = premiumConfiguration",
+                     "            let isPremiumDisabled = component.monkeyGramVisual || premiumConfiguration")
+    source = replace(source, "            if (state.starGifts ?? []).isEmpty && !(state.transferStarGifts ?? []).isEmpty {",
+                     "            if !component.monkeyGramVisual && (state.starGifts ?? []).isEmpty && !(state.transferStarGifts ?? []).isEmpty {")
+    source = replace(source, "                if hasResale {", "                if hasResale && !component.monkeyGramVisual {")
+    source = replace(source, "            let hasAnyGifts = hasGenericGifts || hasTransferGifts", """            if component.monkeyGramVisual { hasTransferGifts = false }
+            let hasAnyGifts = hasGenericGifts || hasTransferGifts""")
+    source = replace(source, "string: strings.Stars_Purchase_Balance,",
+                     'string: component.monkeyGramVisual ? "Визуальный баланс" : strings.Stars_Purchase_Balance,')
+    source = replace(source, "            let formattedBalance = formatStarsAmountText(self.starsState?.balance ?? StarsAmount.zero,", """            let balance: StarsAmount
+            if component.monkeyGramVisual, #available(iOS 16.0, *) {
+                balance = StarsAmount(value: NativeVisualGifts.stars, nanos: 0)
+            } else {
+                balance = self.starsState?.balance ?? StarsAmount.zero
+            }
+            let formattedBalance = formatStarsAmountText(balance,""")
+    source = replace(source, "                premiumTitleString = strings.Gift_Options_Gift_Title",
+                     '                premiumTitleString = component.monkeyGramVisual ? "Визуальные подарки" : strings.Gift_Options_Gift_Title')
+    source = replace(source, "                premiumDescriptionRawString = strings.Gift_Options_Gift_Text(peerName).string",
+                     '                premiumDescriptionRawString = component.monkeyGramVisual ? "Подарок увидите только вы. [Коллекционные MonkeyGram](monkeygram://collectibles)" : strings.Gift_Options_Gift_Text(peerName).string')
+    source = replace(source, "                        let introController: ViewController\n", """                        if component.monkeyGramVisual {
+                            if #available(iOS 16.0, *),
+                               let current = environment.controller(),
+                               let navigation = current.navigationController as? NavigationController,
+                               let peer = self.state?.peer {
+                                let context = component.context
+                                NativeVisualGifts.openCollectibles(from: current, accountId: context.account.peerId.toInt64(),
+                                                                  peerId: peer.id.toInt64(), peerName: peer.compactDisplayTitle) {
+                                    context.sharedContext.navigateToChatController(NavigateToChatControllerParams(
+                                        navigationController: navigation, context: context, chatLocation: .peer(peer)
+                                    ))
+                                }
+                            }
+                            return
+                        }
+                        let introController: ViewController
+""")
+    source = replace(source, "                                let introController = component.context.sharedContext.makeStarsIntroScreen",
+                     "                                guard !component.monkeyGramVisual else { return }\n                                let introController = component.context.sharedContext.makeStarsIntroScreen")
     return source
 
 
 def gift_setup(source: str) -> str:
-    source = replace(source, "import ProgressNavigationButtonNode\n", "import ProgressNavigationButtonNode\nimport MonkeyGram\n")
+    source = "import MonkeyGram\n" + source
     source = replace(source, "    let subject: GiftSetupScreen.Subject\n", """    let subject: GiftSetupScreen.Subject
     let monkeyGramVisual: Bool
 """)
@@ -76,18 +103,11 @@ def gift_setup(source: str) -> str:
     source = replace(source, "        self.subject = subject\n", """        self.subject = subject
         self.monkeyGramVisual = monkeyGramVisual
 """)
-    source = replace(source, "        if lhs.subject != rhs.subject {", "        if lhs.monkeyGramVisual != rhs.monkeyGramVisual || lhs.subject != rhs.subject {")
-    source = replace(source, "            subject: subject,\n            completion:", """            subject: subject,
+    source = replace(source, "            auctionAcquiredGifts: auctionAcquiredGifts,\n            completion:", """            auctionAcquiredGifts: auctionAcquiredGifts,
             monkeyGramVisual: monkeyGramVisual,
             completion:""")
-    proceed_guard = """        @objc private func proceed() {
-            guard let component = self.component else {
-                return
-            }
-"""
-    source = replace(source, proceed_guard, proceed_guard + """
-            // Return from this branch even if there is no balance or navigation controller.
-            if component.monkeyGramVisual {
+    proceed = "        @objc private func proceed() {\n"
+    source = replace(source, proceed, proceed + """            if let component = self.component, component.monkeyGramVisual {
                 if #available(iOS 16.0, *) {
                     self.proceedWithMonkeyGramGift(component)
                 }
@@ -96,34 +116,29 @@ def gift_setup(source: str) -> str:
 """)
     source = replace(source, "        private func proceedWithPremiumGift() {", """        @available(iOS 16.0, *)
         private func proceedWithMonkeyGramGift(_ component: GiftSetupScreenComponent) {
-            guard !self.inProgress, case let .starGift(gift) = component.subject,
-                  gift.availability?.remains != 0, gift.soldOut == nil,
+            guard !self.inProgress, case let .starGift(gift, _) = component.subject,
                   let peerName = self.peerMap[component.peerId]?.compactDisplayTitle,
                   let controller = self.environment?.controller(),
-                  let navigation = controller.navigationController as? NavigationController else {
-                return
+                  let navigation = controller.navigationController as? NavigationController else { return }
+            var note = ""
+            if let input = self.inputPanel.view as? MessageInputPanelComponent.View {
+                guard input.canDeactivateInput() else { input.animateError(); return }
+                if case let .text(text) = input.getSendMessageInput() { note = text.string }
             }
             guard NativeVisualGifts.sendStarGift(
-                accountId: component.context.account.peerId.toInt64(),
-                peerId: component.peerId.toInt64(),
-                peerName: peerName,
-                giftId: gift.id,
-                price: gift.price,
-                note: self.textInputState.text.string
-            ) else {
-                return
-            }
-
+                accountId: component.context.account.peerId.toInt64(), peerId: component.peerId.toInt64(),
+                peerName: peerName, giftId: gift.id, price: gift.price, note: note
+            ) else { return }
             self.inProgress = true
             let controllers = navigation.viewControllers.filter {
                 !($0 is GiftSetupScreen) && !($0 is GiftOptionsScreenProtocol) && !($0 is PeerInfoScreen)
             }
-            if let chatIndex = controllers.lastIndex(where: { controller in
+            if let index = controllers.lastIndex(where: { controller in
                 guard let chat = controller as? ChatController else { return false }
                 if case .peer(id: component.peerId) = chat.chatLocation { return true }
                 return false
             }) {
-                navigation.setViewControllers(Array(controllers[...chatIndex]), animated: true)
+                navigation.setViewControllers(Array(controllers[...index]), animated: true)
             } else {
                 let chat = component.context.sharedContext.makeChatController(
                     context: component.context, chatLocation: .peer(id: component.peerId),
@@ -134,53 +149,31 @@ def gift_setup(source: str) -> str:
         }
 
         private func proceedWithPremiumGift() {""")
-    source = replace(source, "            let buttonString: String\n", """            let buttonString: String
-            let sendTitle = component.monkeyGramVisual ? "Отправить визуально" : environment.strings.Gift_Send_Send
-""")
-    source = replace(source, r'buttonString = "\(environment.strings.Gift_Send_Send)', r'buttonString = "\(sendTitle)', expected=2)
+    source = replace(source, "                let buttonTitle = isSelfGift ? environment.strings.Gift_Send_Buy : environment.strings.Gift_Send_Send",
+                     '                let buttonTitle = component.monkeyGramVisual ? "Отправить визуально" : (isSelfGift ? environment.strings.Gift_Send_Buy : environment.strings.Gift_Send_Send)')
     source = replace(source, "                if let availability = starGift.availability, availability.remains == 0 {", """                if component.monkeyGramVisual, #available(iOS 16.0, *) {
-                    buttonIsEnabled = NativeVisualGifts.stars >= starGift.price && !peerName.isEmpty && !self.inProgress
+                    buttonIsEnabled = NativeVisualGifts.stars >= starGift.price
                 }
                 if let availability = starGift.availability, availability.remains == 0 {""")
-    source = replace(source, "title: environment.strings.Gift_Send_SendShort,", 'title: component.monkeyGramVisual ? "Визуально" : environment.strings.Gift_Send_SendShort,')
     return source
 
 
 def profile(source: str) -> str:
-    source = replace(source, "import UrlHandling\n", "import UrlHandling\nimport GiftOptionsScreen\nimport MonkeyGram\n")
-    source = replace(source, "    private func openPremiumGift() {\n", """    private func openPremiumGift() {
-        if #available(iOS 16.0, *),
-           self.peerId.namespace == Namespaces.Peer.CloudUser,
-           self.peerId != self.context.account.peerId {
-            guard let stars = self.context.starsContext, let controller = self.controller else { return }
+    source = "import GiftOptionsScreen\n" + source
+    hook = "        let premiumGiftOptions = self.data?.premiumGiftOptions ?? []\n"
+    return replace(source, hook, """        let recipient = self.data?.peer?.id ?? self.peerId
+        if #available(iOS 16.0, *), recipient.namespace == Namespaces.Peer.CloudUser,
+           recipient != self.context.account.peerId {
+            guard let stars = self.context.starsContext else { return }
             let screen = GiftOptionsScreen(
-                context: self.context, starsContext: stars, peerId: self.peerId,
+                context: self.context, starsContext: stars, peerId: recipient,
                 premiumOptions: [], hasBirthday: false, monkeyGramVisual: true
             )
             screen.navigationPresentation = .modal
             controller.push(screen)
             return
         }
-""")
-
-    return replace(source, "                        items.append(.action(ContextMenuActionItem(text: presentationData.strings.Profile_SendGift,", """                        if #available(iOS 16.0, *), let controller = strongSelf.controller,
-                           let navigation = controller.navigationController as? NavigationController {
-                            items.append(.action(ContextMenuActionItem(text: "Коллекционные · MonkeyGram", icon: { theme in
-                                generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Gift"), color: theme.contextMenu.primaryColor)
-                            }, action: { [weak self, weak controller, weak navigation] _, finish in
-                                finish(.dismissWithoutContent)
-                                guard let self, let controller, let navigation else { return }
-                                let context = self.context
-                                let peer = EnginePeer(user)
-                                NativeVisualGifts.openCollectibles(from: controller, accountId: context.account.peerId.toInt64(),
-                                                                  peerId: peer.id.toInt64(), peerName: peer.compactDisplayTitle) {
-                                    context.sharedContext.navigateToChatController(NavigateToChatControllerParams(
-                                        navigationController: navigation, context: context, chatLocation: .peer(peer)
-                                    ))
-                                }
-                            })))
-                        }
-                        items.append(.action(ContextMenuActionItem(text: presentationData.strings.Profile_SendGift,""")
+""" + hook)
 
 
 def chat(source: str) -> str:

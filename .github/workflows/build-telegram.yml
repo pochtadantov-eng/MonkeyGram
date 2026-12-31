@@ -6,13 +6,13 @@ on:
       telegram_ref:
         description: Telegram-iOS ref
         required: true
-        default: release-11.5.2
+        default: release-13.5
   push:
     branches: [main]
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 350
     steps:
       - name: Checkout MonkeyGram
@@ -21,11 +21,17 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: TelegramMessenger/Telegram-iOS
-          ref: ${{ inputs.telegram_ref || 'release-11.5.2' }}
+          ref: ${{ inputs.telegram_ref || 'release-13.5' }}
           path: .build/telegram-ios
           submodules: recursive
       - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_16.0.app
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open(".build/telegram-ios/versions.json"))["xcode"])')
+          developer_dir="/Applications/Xcode_${version}.app/Contents/Developer"
+          if [[ -d "$developer_dir" ]]; then
+            sudo xcode-select -s "$developer_dir"
+          fi
+          xcodebuild -version
       - name: Build and package IPA
         run: bash mod/scripts/build-ios.sh
         env:
